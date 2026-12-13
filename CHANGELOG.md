@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1
 
 - Code cleanup, no change in behaviour. The minimap setting now lives only in LibDBIcon's own `minimap.hide` (migrated automatically).
 

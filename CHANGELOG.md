@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Code cleanup, no change in behaviour. The minimap setting now lives only in LibDBIcon's own `minimap.hide` (migrated automatically).
+
 ## 1.3.0
 
 - Minimap button (LibDBIcon), so minimap button collectors pick it up. It can be turned off in the settings.

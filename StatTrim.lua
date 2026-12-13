@@ -7,8 +7,7 @@ local ipairs, next, type, tostring, select, unpack, pcall, wipe = ipairs, next, 
 local abs, max, min = math.abs, math.max, math.min
 local tsort, tinsert, tremove = table.sort, tinsert, tremove
 local format = string.format
-local PREFIX = "|cff66ccffStatTrim|r"
-local DEFAULTS = { showMinimap = true }
+local function Say(...) print("|cff66ccffStatTrim|r", ...) end
 local accDB, db, container, opt, editBtn, LDBIcon
 local editMode = false
 local RefreshOptions, ToggleOptions
@@ -236,7 +235,7 @@ local tall -- forward declaration for editBtn combat guard
 
 local function ToggleEditMode()
   if not editMode and not tall and InCombatLockdown() then
-    print(PREFIX .. " Edit mode can only be entered out of combat.")
+    Say("Edit mode can only be entered out of combat.")
     return false
   end
   editMode = not editMode
@@ -662,11 +661,7 @@ local function PositionRows()
   end
 end
 
-local relayoutItems, itemPool = {}, {}
-local preBuf, catPosBuf = {}, {}
-
-local function CollectRows(...)
-  local n = #relayoutItems
+local function CollectRows(items, ...)
   for i = 1, select("#", ...) do
     local c = select(i, ...)
     if not c:IsForbidden() and c:IsShown() then
@@ -677,16 +672,7 @@ local function CollectRows(...)
         if c.__stOrig or Capture(c) then
           -- Always read current height so ScrollBox recycling of row #1 never uses a stale height.
           local h = Pub(c:GetHeight()) or 0
-          n = n + 1
-          local it = itemPool[n]
-          if not it then
-            it = {}
-            itemPool[n] = it
-          end
-          it.f, it.stat, it.label = c, isStat, label
-          it.off, it.h = c.__stOrig.off, h > 0 and h or c.__stOrig.h
-          it.cat, it.pos, it.host, it.okey, it.hide = nil, nil, nil, nil, nil
-          relayoutItems[n] = it
+          items[#items + 1] = { f = c, stat = isStat, label = label, off = c.__stOrig.off, h = h > 0 and h or c.__stOrig.h }
         end
       end
     end
@@ -705,9 +691,8 @@ local function DoRelayout()
   wipe(lastFinal)
 
   -- Collect rows; recapture positions Blizzard has (re)set
-  wipe(relayoutItems)
-  CollectRows(container:GetChildren())
-  local items = relayoutItems
+  local items = {}
+  CollectRows(items, container:GetChildren())
   tsort(items, SortByOff)
 
   local cat
@@ -719,8 +704,7 @@ local function DoRelayout()
   if Remember(items) and opt and opt:IsShown() then RefreshOptions() end
 
   -- Blocks per category
-  wipe(preBuf)
-  local pre, blocks, cats = preBuf, {}, {}
+  local pre, blocks, cats = {}, {}, {}
   for i = 1, #items do
     local it = items[i]
     if not it.cat then
@@ -734,10 +718,10 @@ local function DoRelayout()
   end
 
   -- Category order
-  wipe(catPosBuf)
-  for i = 1, #cats do catPosBuf[cats[i]] = i end
+  local catPos = {}
+  for i = 1, #cats do catPos[cats[i]] = i end
   sortCatRank = BuildRankMap(db.order.cats)
-  sortCatPos = catPosBuf
+  sortCatPos = catPos
   tsort(cats, SortCats)
   curCats = cats
 
@@ -883,7 +867,7 @@ function Apply(fromPoll)
   if not (parent and parent.GetDataProvider) then
     if not warned then
       warned = true
-      print(PREFIX .. " Unsupported stats panel layout.")
+      Say("Unsupported stats panel layout.")
     end
     return
   end
@@ -988,10 +972,10 @@ local function ResetOrder()
   Apply()
 end
 
-local function ApplyMinimap()
+local function SetMinimapShown(v)
+  accDB.minimap.hide = not v
   if not LDBIcon then return end
-  accDB.minimap.hide = not accDB.showMinimap
-  if accDB.showMinimap then LDBIcon:Show(ADDON) else LDBIcon:Hide(ADDON) end
+  if v then LDBIcon:Show(ADDON) else LDBIcon:Hide(ADDON) end
 end
 
 local function BuildOptions()
@@ -1002,7 +986,7 @@ local function BuildOptions()
     hint = "drag to move",
   })
   opt:Check(16, -44, "Minimap button", "Show the StatTrim button at the minimap.",
-    function() return accDB.showMinimap end, function(v) accDB.showMinimap = v and true or false; ApplyMinimap() end)
+    function() return not accDB.minimap.hide end, SetMinimapShown)
   local sf = CreateFrame("ScrollFrame", nil, opt, "UIPanelScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", 16, -72)
   sf:SetPoint("BOTTOMRIGHT", opt, "TOPRIGHT", -30, -(OPT_H - 40))
@@ -1055,17 +1039,12 @@ local function RegisterMinimap()
       tt:AddLine("|cffffffffLeft-click:|r settings", 0.8, 0.8, 0.8)
     end,
   })
-  accDB.minimap.hide = not accDB.showMinimap
   LDBIcon:Register(ADDON, obj, accDB.minimap)
 end
 
 ---------------------------------------------------------------------------
 -- Debug
 ---------------------------------------------------------------------------
-local function Say(...)
-  print(PREFIX, ...)
-end
-
 local function DumpChildren(...)
   for i = 1, select("#", ...) do
     local c = select(i, ...)
@@ -1105,8 +1084,12 @@ ev:SetScript("OnEvent", function(self, event, arg)
     self:UnregisterEvent("ADDON_LOADED")
     StatTrimDB = StatTrimDB or {}
     accDB = StatTrimDB
-    if accDB.showMinimap == nil then accDB.showMinimap = DEFAULTS.showMinimap end
     accDB.minimap = accDB.minimap or {}
+    -- 1.3.0 kept a separate showMinimap flag; LibDBIcon's own minimap.hide is now the only one.
+    if accDB.showMinimap ~= nil then
+      accDB.minimap.hide = not accDB.showMinimap
+      accDB.showMinimap = nil
+    end
     StatTrimCharDB = StatTrimCharDB or {}
     db = StatTrimCharDB
     -- One-time migration from account-wide StatTrimDB to per-character StatTrimCharDB.
@@ -1139,9 +1122,9 @@ ev:SetScript("OnEvent", function(self, event, arg)
     end
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent("PLAYER_LOGIN")
-    if accDB then RegisterMinimap() end
+    RegisterMinimap()
     if not CharacterFrame then
-      print(PREFIX .. " CharacterFrame not found – addon inactive.")
+      Say("CharacterFrame not found – addon inactive.")
       return
     end
     local driver = CreateFrame("Frame", nil, CharacterFrame)
@@ -1178,7 +1161,7 @@ SlashCmdList.STATTRIM = function(msg)
   else
     if not ToggleEditMode() then return end
     if not (CharacterFrame and CharacterFrame:IsVisible()) then
-      print(PREFIX .. " Edit mode applies once the character window is open.")
+      Say("Edit mode applies once the character window is open.")
     end
   end
 end

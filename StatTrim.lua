@@ -882,7 +882,7 @@ end
 -- settings of the other Bencepo addons; "Report a bug" sits in its footer)
 ---------------------------------------------------------------------------
 local BUG_URL = "https://github.com/Bencepo/StatTrim/issues/new/choose"
-local ACCENT = { 0.40, 0.80, 1, 1 }
+local ACCENT = { 0.118, 0.788, 0.235, 1 } -- the green of the logo
 local OPT_W, OPT_H = 340, 460
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CHECK_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
@@ -932,22 +932,49 @@ local function PlaceCheck(cb, x, y, isCat)
   end
 end
 
+-- A +/- in front of each category opens or closes its stats (all closed at first).
+local function GetFold(i)
+  local f = opt.folds[i]
+  if not f then
+    f = CreateFrame("Button", nil, opt.content)
+    f:SetSize(16, 16)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.text:SetPoint("CENTER")
+    f.text:SetTextColor(opt.T.accent[1], opt.T.accent[2], opt.T.accent[3])
+    f:SetScript("OnClick", function(self)
+      accDB.openCats = accDB.openCats or {}
+      accDB.openCats[self.cat] = not accDB.openCats[self.cat] or nil
+      RefreshOptions()
+    end)
+    opt.folds[i] = f
+  end
+  f:Show()
+  return f
+end
+
 function RefreshOptions()
   opt.empty:SetShown(#db.known.cats == 0)
-  local i, y = 0, 2
+  local i, y, nf = 0, 2, 0
+  local open = accDB.openCats or EMPTY
   for _, cat in ipairs(db.known.cats) do
     local catHidden = db.hidden[cat]
+    nf = nf + 1
+    local fold = GetFold(nf)
+    fold:ClearAllPoints()
+    fold:SetPoint("TOPLEFT", 0, -y)
+    fold.cat = cat
+    fold.text:SetText(open[cat] and "-" or "+")
     i = i + 1
     local cb = GetCheck(i)
-    PlaceCheck(cb, 2, y, true)
+    PlaceCheck(cb, 20, y, true)
     cb.key = cat
     cb:SetChecked(not catHidden); cb:Enable(); cb:SetAlpha(1)
     cb.label:SetText(cat)
     y = y + 24
-    for _, stat in ipairs(db.known.stats[cat] or EMPTY) do
+    for _, stat in ipairs(open[cat] and db.known.stats[cat] or EMPTY) do
       i = i + 1
       local scb = GetCheck(i)
-      PlaceCheck(scb, 22, y, false)
+      PlaceCheck(scb, 40, y, false)
       scb.key = Key(cat, stat)
       scb:SetChecked(not db.hidden[scb.key])
       scb.label:SetText(stat)
@@ -958,6 +985,7 @@ function RefreshOptions()
     y = y + 6
   end
   for j = i + 1, #opt.checks do opt.checks[j]:Hide() end
+  for j = nf + 1, #opt.folds do opt.folds[j]:Hide() end
   opt.content:SetHeight(max(y, 10))
 end
 
@@ -980,20 +1008,27 @@ end
 
 local function BuildOptions()
   local UI = LibStub("BencepoUI-1.0")
+  -- colours of the logo family with StatTrim's green; the player's style on top
+  local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style)
   opt = UI:CreateWindow({
     name = "StatTrimOptions", title = "StatTrim", subtitle = "checked = visible",
-    width = OPT_W, height = OPT_H, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
+    width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
     hint = "drag to move",
   })
+  opt:Dropdown(176, -36, "Style", 130, UI:StyleChoices(), function() return accDB.style or "logo" end, function(v)
+    if v == (accDB.style or "logo") then return end
+    accDB.style = v
+    UI:AskReload()
+  end, "Colours of StatTrim's window. Applies after reloading the interface.")
   opt:Check(16, -44, "Minimap button", "Show the StatTrim button at the minimap.",
     function() return not accDB.minimap.hide end, SetMinimapShown)
   local sf = CreateFrame("ScrollFrame", nil, opt, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 16, -72)
+  sf:SetPoint("TOPLEFT", 16, -84)
   sf:SetPoint("BOTTOMRIGHT", opt, "TOPRIGHT", -30, -(OPT_H - 40))
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)
   sf:SetScrollChild(opt.content)
-  opt.checks = {}
+  opt.checks, opt.folds = {}, {}
 
   opt.empty = opt.content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   opt.empty:SetPoint("TOPLEFT", 4, -4); opt.empty:SetWidth(OPT_W - 70); opt.empty:SetJustifyH("LEFT")
@@ -1156,7 +1191,7 @@ SlashCmdList.STATTRIM = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "dump" then Dump()
   elseif msg == "reset" then ResetHidden()
-  elseif msg == "list" then ToggleOptions()
+  elseif msg == "list" or msg == "menu" or msg == "settings" then ToggleOptions()
   elseif msg == "order" then ResetOrder()
   else
     if not ToggleEditMode() then return end

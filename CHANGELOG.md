@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.
+- Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload.
+- /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
+
 ## 1.3.1
 
 - Code cleanup, no change in behaviour. The minimap setting now lives only in LibDBIcon's own `minimap.hide` (migrated automatically).

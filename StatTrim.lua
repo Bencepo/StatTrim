@@ -954,12 +954,11 @@ end
 
 function RefreshOptions()
   opt.empty:SetShown(#db.known.cats == 0)
-  local i, y, nf = 0, 2, 0
+  local i, y = 0, 2
   local open = accDB.openCats or EMPTY
-  for _, cat in ipairs(db.known.cats) do
+  for ci, cat in ipairs(db.known.cats) do
     local catHidden = db.hidden[cat]
-    nf = nf + 1
-    local fold = GetFold(nf)
+    local fold = GetFold(ci)
     fold:ClearAllPoints()
     fold:SetPoint("TOPLEFT", 0, -y)
     fold.cat = cat
@@ -985,7 +984,7 @@ function RefreshOptions()
     y = y + 6
   end
   for j = i + 1, #opt.checks do opt.checks[j]:Hide() end
-  for j = nf + 1, #opt.folds do opt.folds[j]:Hide() end
+  for j = #db.known.cats + 1, #opt.folds do opt.folds[j]:Hide() end
   opt.content:SetHeight(max(y, 10))
 end
 
@@ -1015,8 +1014,9 @@ local function BuildOptions()
     width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
     hint = "drag to move",
   })
-  opt:Dropdown(176, -36, "Style", 130, UI:StyleChoices(), function() return accDB.style or "logo" end, function(v)
-    if v == (accDB.style or "logo") then return end
+  local function CurrentStyle() return accDB.style or "logo" end
+  opt:Dropdown(176, -36, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
+    if v == CurrentStyle() then return end
     accDB.style = v
     UI:AskReload()
   end, "Colours of StatTrim's window. Applies after reloading the interface.")

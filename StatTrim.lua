@@ -1184,6 +1184,7 @@ end)
 
 SLASH_STATTRIM1 = "/stattrim"
 SLASH_STATTRIM2 = "/stt"
+SLASH_STATTRIM3 = "/st"
 SlashCmdList.STATTRIM = function(msg)
   if not db then return end
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")

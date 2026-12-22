@@ -895,7 +895,7 @@ local function GetCheck(i)
     cb = CreateFrame("Button", nil, opt.content, "BackdropTemplate")
     cb:SetSize(16, 16)
     cb:SetBackdrop(CHECK_BACKDROP)
-    cb:SetBackdropColor(T.well[1], T.well[2], T.well[3], T.well[4] or 1)
+    LibStub("BencepoUI-1.0"):Paint(cb, T.well, nil)
     cb:SetBackdropBorderColor(T.line[1], T.line[2], T.line[3], 1)
     cb.mark = cb:CreateTexture(nil, "OVERLAY")
     cb.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
@@ -1008,7 +1008,7 @@ end
 local function BuildOptions()
   local UI = LibStub("BencepoUI-1.0")
   -- colours of the logo family with StatTrim's green; the player's style on top
-  local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style)
+  local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style, UI:Look(accDB))
   opt = UI:CreateWindow({
     name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
     width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
@@ -1031,8 +1031,9 @@ local function BuildOptions()
   end, "Colours of StatTrim's window. Applies after reloading the interface.")
   opt:Check(16, ct - 78, "Minimap button", "Show the StatTrim button at the minimap.",
     function() return not accDB.minimap.hide end, SetMinimapShown)
+  opt:WindowLook(UI:Look(accDB), ct - 108)
   local sf = CreateFrame("ScrollFrame", nil, opt, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 16, ct - 112)
+  sf:SetPoint("TOPLEFT", 16, ct - 112 - 74)
   sf:SetPoint("BOTTOMRIGHT", opt, "BOTTOMRIGHT", -30, 16)
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)

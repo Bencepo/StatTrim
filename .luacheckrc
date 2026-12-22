@@ -12,6 +12,7 @@ globals = {
 	"StatTrimCharDB",
 	"SLASH_STATTRIM1",
 	"SLASH_STATTRIM2",
+	"SLASH_STATTRIM3",
 	"SlashCmdList",
 	"StatTrim_OnCompartmentClick",
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Section titles are centred; dropdowns stay inside the window (a long choice uses a smaller font) and show a chevron.
 - No text in the windows is cut off any more: buttons, tiles and dropdowns grow or wrap to fit their text.
 - New look of the list window: the logo large at the top with the name in Cinzel, Report a bug, Ko-fi and the website as round buttons, Show all, Rescan list and Default order as tiles at the top, a switch for the minimap button.
 - The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.

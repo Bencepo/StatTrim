@@ -1012,7 +1012,6 @@ local function BuildOptions()
   opt = UI:CreateWindow({
     name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
     width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
-    hint = "drag to move",
   })
   -- under the crest: the list tools as tiles, then minimap and style, then the list
   local ct = opt.contentTop

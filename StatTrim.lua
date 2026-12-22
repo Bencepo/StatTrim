@@ -883,7 +883,7 @@ end
 ---------------------------------------------------------------------------
 local BUG_URL = "https://github.com/Bencepo/StatTrim/issues/new/choose"
 local ACCENT = { 0.118, 0.788, 0.235, 1 } -- the green of the logo
-local OPT_W, OPT_H = 340, 460
+local OPT_W, OPT_H = 340, 640
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CHECK_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 
@@ -1010,21 +1010,30 @@ local function BuildOptions()
   -- colours of the logo family with StatTrim's green; the player's style on top
   local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style)
   opt = UI:CreateWindow({
-    name = "StatTrimOptions", title = "StatTrim", subtitle = "checked = visible",
+    name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
     width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
     hint = "drag to move",
   })
+  -- under the crest: the list tools as tiles, then minimap and style, then the list
+  local ct = opt.contentTop
+  opt:Tiles(16, ct, OPT_W - 32, 3, {
+    { "eye", "Show all", ResetHidden, "Every category and stat visible again." },
+    { "refresh", "Rescan list", function()
+      db.known = { cats = {}, stats = {} }; wipe(knownSets); container = nil; Apply(); RefreshOptions()
+    end, "Forgets the list and reads the stats panel again, e.g. after the game added a stat." },
+    { "list", "Default order", ResetOrder, "Puts categories and stats back in the game's own order. What is hidden stays hidden." },
+  }, 50)
   local function CurrentStyle() return accDB.style or "logo" end
-  opt:Dropdown(176, -36, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
+  opt:Dropdown(176, ct - 58, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
     if v == CurrentStyle() then return end
     accDB.style = v
     UI:AskReload()
   end, "Colours of StatTrim's window. Applies after reloading the interface.")
-  opt:Check(16, -44, "Minimap button", "Show the StatTrim button at the minimap.",
+  opt:Check(16, ct - 78, "Minimap button", "Show the StatTrim button at the minimap.",
     function() return not accDB.minimap.hide end, SetMinimapShown)
   local sf = CreateFrame("ScrollFrame", nil, opt, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 16, -84)
-  sf:SetPoint("BOTTOMRIGHT", opt, "TOPRIGHT", -30, -(OPT_H - 40))
+  sf:SetPoint("TOPLEFT", 16, ct - 112)
+  sf:SetPoint("BOTTOMRIGHT", opt, "BOTTOMRIGHT", -30, 16)
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)
   sf:SetScrollChild(opt.content)
@@ -1034,17 +1043,6 @@ local function BuildOptions()
   opt.empty:SetPoint("TOPLEFT", 4, -4); opt.empty:SetWidth(OPT_W - 70); opt.empty:SetJustifyH("LEFT")
   opt.empty:SetText("Nothing detected yet. Open the character window with the stats view once.")
 
-  local y = -(OPT_H - 32)
-  local showAll = opt:Button("Show all", 90, ResetHidden,
-    "Every category and stat visible again.")
-  showAll:SetPoint("TOPLEFT", 16, y)
-  local rescan = opt:Button("Rescan list", 90, function()
-    db.known = { cats = {}, stats = {} }; wipe(knownSets); container = nil; Apply(); RefreshOptions()
-  end, "Forgets the list and reads the stats panel again, e.g. after the game added a stat.")
-  rescan:SetPoint("LEFT", showAll, "RIGHT", 6, 0)
-  local order = opt:Button("Default order", 110, ResetOrder,
-    "Puts categories and stats back in the game's own order. What is hidden stays hidden.")
-  order:SetPoint("LEFT", rescan, "RIGHT", 6, 0)
 end
 
 function ToggleOptions()

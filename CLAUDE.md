@@ -5,7 +5,7 @@ StatTrim: hide, merge and reorder categories and stats in the character window o
 ## Layout
 
 - `StatTrim.lua`: everything in the game.
-- `Libs/`: LibStub and BencepoUI (the list window, as in the other Bencepo addons; `opts.bugUrl` gives "Report a bug"). BencepoUI must be the same file in each Bencepo addon (canonical: minor 7, Dec 2026, with sections, banner, styles and sound picks). Change it in one repo, bump the LibStub minor, copy it to the others: two different copies with the same minor make the result depend on load order.
+- `Libs/`: LibStub and BencepoUI (the list window, as in the other Bencepo addons; `opts.bugUrl` gives "Report a bug"). BencepoUI must be the same file in each Bencepo addon (canonical: minor 8, Dec 2026: sections, banner, styles, sound picks, crest header, tiles, switches; art in Libs/BencepoUI/art: icons, shapes, Cinzel font under OFL). Change it in one repo, bump the LibStub minor, copy it to the others: two different copies with the same minor make the result depend on load order.
 - `Icons/minimap.tga`: in-game icon from the Bencepo logo family. `media/logo.png`: logo for CurseForge, Wago and the website (not packaged).
 
 ## How it works

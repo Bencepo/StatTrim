@@ -92,18 +92,11 @@ local function WalkChildren(depth, cb, ...)
   end
 end
 
-local function Walk(f, depth, cb)
-  if not f or f:IsForbidden() or IsOtherTabFrame(f) then return end
-  cb(f)
-  if depth <= 0 then return end
-  WalkChildren(depth - 1, cb, f:GetChildren())
-end
-
 local function FindContainer()
   if not (CharacterFrame and CharacterFrame:IsVisible()) then return nil end
   if IsOtherTabOpen() then return nil end
   local best, bestN, bestHasDP = nil, 0, false
-  Walk(CharacterFrame, 10, function(f)
+  WalkChildren(10, function(f)
     if not f:IsVisible() then return end
     local n = CountRowChildren(f:GetChildren())
     if n >= 5 then
@@ -113,7 +106,7 @@ local function FindContainer()
         best, bestN, bestHasDP = f, n, hasDP
       end
     end
-  end)
+  end, CharacterFrame)
   return best
 end
 
@@ -179,26 +172,24 @@ end
 ---------------------------------------------------------------------------
 local Apply
 
-local function GetRowCB(c)
-  local cb = c.__stCB
-  if not cb then
-    cb = CreateFrame("CheckButton", nil, c, "UICheckButtonTemplate")
-    cb:SetSize(18, 18)
-    cb:SetPoint("LEFT", c, "LEFT", -6, 0)
-    cb:SetFrameLevel(c:GetFrameLevel() + 10)
-    if cb.SetIgnoreParentAlpha then cb:SetIgnoreParentAlpha(true) end
-    cb:SetScript("OnClick", function(self)
-      db.hidden[self.key] = (not self:GetChecked()) or nil
-      Apply()
-      if opt and opt:IsShown() then RefreshOptions() end
-    end)
-    c.__stCB = cb
-  end
-  return cb
+-- every checkbox (rows in edit mode, list window) ends here: hide or show a key, lay out again
+local function SetHidden(key, hidden)
+  db.hidden[key] = hidden or nil
+  Apply()
+  if opt and opt:IsShown() then RefreshOptions() end
 end
 
-local function HideRowCB(c)
-  if c.__stCB then c.__stCB:Hide() end
+local function RowCheckClick(self) SetHidden(self.key, not self:GetChecked()) end
+
+-- a game-style checkbox on a row of the stats panel
+local function RowCheck(c, point, x)
+  local cb = CreateFrame("CheckButton", nil, c, "UICheckButtonTemplate")
+  cb:SetSize(18, 18)
+  cb:SetPoint(point, c, point, x, 0)
+  cb:SetFrameLevel(c:GetFrameLevel() + 10)
+  if cb.SetIgnoreParentAlpha then cb:SetIgnoreParentAlpha(true) end
+  cb:SetScript("OnClick", RowCheckClick)
+  return cb
 end
 
 ---------------------------------------------------------------------------
@@ -245,8 +236,8 @@ end
 
 local function UpdateEditButton()
   if not container then return end
+  local anchor = container:GetParent() or container
   if not editBtn then
-    local anchor = container:GetParent() or container
     editBtn = CreateFrame("Button", nil, anchor:GetParent() or CharacterFrame)
     editBtn:SetSize(20, 20)
     editBtn:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
@@ -268,7 +259,6 @@ local function UpdateEditButton()
     end)
     editBtn:SetScript("OnLeave", GameTooltip_Hide)
   end
-  local anchor = container:GetParent() or container
   editBtn:ClearAllPoints()
   editBtn:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", -2, 4)
   editBtn:Show()
@@ -430,17 +420,7 @@ end
 local function Controls(c)
   local t = c.__stCtl
   if t then return t end
-  t = {}
-  t.cb = GetRowCB(c)
-  t.name = CreateFrame("CheckButton", nil, c, "UICheckButtonTemplate")
-  t.name:SetSize(18, 18)
-  t.name:SetPoint("RIGHT", c, "RIGHT", -38, 0)
-  t.name:SetFrameLevel(c:GetFrameLevel() + 10)
-  if t.name.SetIgnoreParentAlpha then t.name:SetIgnoreParentAlpha(true) end
-  t.name:SetScript("OnClick", function(self)
-    db.hidden[self.key] = (not self:GetChecked()) or nil
-    Apply()
-  end)
+  t = { cb = RowCheck(c, "LEFT", -6), name = RowCheck(c, "RIGHT", -38) }
   SetTip(t.name, "Show category name (stats stay visible)")
   t.up = MakeArrow(c, true);  t.up:SetPoint("RIGHT", c, "RIGHT", -20, 0)
   t.down = MakeArrow(c, false); t.down:SetPoint("RIGHT", c, "RIGHT", -4, 0)
@@ -452,11 +432,12 @@ end
 -- so the arrows don't cover it. Restored when edit mode ends.
 local LABEL_SHIFT = 14
 
-local function RestoreTextRegions(...)
+-- points: also put a shifted label back (false when Blizzard already reset it)
+local function RestoreTextRegions(points, ...)
   for i = 1, select("#", ...) do
     local r = select(i, ...)
-    if r.__stEdit and r:GetObjectType() == "FontString" then
-      if r.__stPts then
+    if r.__stEdit then
+      if points and r.__stPts then
         r:ClearAllPoints()
         for _, p in ipairs(r.__stPts) do r:SetPoint(unpack(p, 1, 5)) end
       end
@@ -469,9 +450,10 @@ end
 local function RestoreText(c)
   if not c.__stTextEdited then return end
   c.__stTextEdited = nil
-  RestoreTextRegions(c:GetRegions())
+  RestoreTextRegions(true, c:GetRegions())
 end
 
+-- false if Blizzard reset the shifted label's points or a faded text's alpha
 local function TextIntactRegions(...)
   for i = 1, select("#", ...) do
     local r = select(i, ...)
@@ -480,7 +462,7 @@ local function TextIntactRegions(...)
         local p = r.__stPts[1]
         local _, _, _, x = r:GetPoint(1)
         x = Pub(x)
-        if not (p and x) or math.abs(x - ((p[4] or 0) + LABEL_SHIFT)) > 0.01 then return false end
+        if not (p and x) or abs(x - ((p[4] or 0) + LABEL_SHIFT)) > 0.01 then return false end
       elseif r.__stAlpha and (Pub(r:GetAlpha()) or 0) > 0 then
         return false
       end
@@ -489,20 +471,6 @@ local function TextIntactRegions(...)
   return true
 end
 
--- false if Blizzard reset the shifted label's points or a faded text's alpha
-local function TextIntact(c)
-  return TextIntactRegions(c:GetRegions())
-end
-
-local function DropStaleEditRegions(...)
-  for i = 1, select("#", ...) do
-    local r = select(i, ...)
-    if r.__stEdit then
-      if r.__stAlpha then r:SetAlpha(r.__stAlpha) end
-      r.__stEdit, r.__stPts, r.__stAlpha = nil, nil, nil
-    end
-  end
-end
 
 local editFS = {}
 local function CollectVisibleFS(...)
@@ -520,9 +488,9 @@ local function CollectVisibleFS(...)
 end
 
 local function EditText(c, isStat)
-  if c.__stTextEdited == "stat" and not TextIntact(c) then
+  if c.__stTextEdited == "stat" and not TextIntactRegions(c:GetRegions()) then
     -- Blizzard put the label back itself: drop the stale state, keep its points
-    DropStaleEditRegions(c:GetRegions())
+    RestoreTextRegions(false, c:GetRegions())
     c.__stTextEdited = nil
   end
   if c.__stTextEdited == (isStat and "stat" or "head") then return end
@@ -558,11 +526,7 @@ end
 
 local function HideControls(c)
   local t = c.__stCtl
-  if t then
-    t.cb:Hide(); t.name:Hide(); t.up:Hide(); t.down:Hide()
-  else
-    HideRowCB(c)
-  end
+  if t then t.cb:Hide(); t.name:Hide(); t.up:Hide(); t.down:Hide() end
   RestoreText(c)
 end
 
@@ -746,9 +710,7 @@ local function DoRelayout()
       for j = 1, #b.stats do g.stats[#g.stats + 1] = b.stats[j] end
       g.extra[#g.extra + 1] = b.header
     else
-      local st = {}
-      for j = 1, #b.stats do st[j] = b.stats[j] end
-      groups[#groups + 1] = { cat = c, header = b.header, stats = st, extra = {} }
+      groups[#groups + 1] = { cat = c, header = b.header, stats = b.stats, extra = {} }
     end
   end
 
@@ -813,6 +775,7 @@ function Relayout()
   if not ok then geterrorhandler()(err) end
 end
 
+-- Has Blizzard changed the panel since the last layout? New rows, or rows it moved back.
 local function StaleChildren(...)
   for i = 1, select("#", ...) do
     local c = select(i, ...)
@@ -824,10 +787,6 @@ local function StaleChildren(...)
   return false
 end
 
--- Has Blizzard changed the panel since the last layout? New rows, or rows it moved back.
-local function Stale()
-  return StaleChildren(container:GetChildren())
-end
 
 local hookedSB
 local function HookSB()
@@ -840,7 +799,7 @@ local function HookSB()
     local nextScroll = min(maxScroll, max(0, scroll - delta * WHEEL_STEP))
     if nextScroll == scroll then return end
     scroll = nextScroll
-    if #lastFinal > 0 and not Stale() then
+    if #lastFinal > 0 and not StaleChildren(container:GetChildren()) then
       relayouting = true
       local ok, err = pcall(PositionRows)
       relayouting = false
@@ -867,7 +826,7 @@ function Apply(fromPoll)
     end
     if container and container:IsVisible() and sb == container:GetParent() then
       if editBtn and not editBtn:IsShown() then editBtn:Show() end
-      if not ((tall or Active()) and Stale()) then return end
+      if not ((tall or Active()) and StaleChildren(container:GetChildren())) then return end
     end
   end
   if not container then
@@ -918,11 +877,7 @@ local function GetCheck(i)
     cb:SetHitRectInsets(0, -230, -3, -3)
     function cb:SetChecked(v) self.checked = v and true or false; self.mark:SetShown(self.checked) end
     function cb:GetChecked() return self.checked end
-    cb:SetScript("OnClick", function(self)
-      self:SetChecked(not self.checked)
-      db.hidden[self.key] = (not self.checked) or nil
-      Apply(); RefreshOptions()
-    end)
+    cb:SetScript("OnClick", function(self) SetHidden(self.key, self.checked) end)
     cb:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end)
     cb:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(T.line[1], T.line[2], T.line[3], 1) end)
     opt.checks[i] = cb
@@ -1006,7 +961,7 @@ local function ResetHidden()
 end
 
 local function ResetOrder()
-  db.order = { cats = nil, stats = {} }
+  db.order = { stats = {} }
   Apply()
 end
 
@@ -1063,9 +1018,7 @@ function ToggleOptions()
 end
 
 -- Entry in the game's addon menu (the button next to the minimap): the list window.
-function StatTrim_OnCompartmentClick()
-  if db then ToggleOptions() end
-end
+function StatTrim_OnCompartmentClick() ToggleOptions() end
 
 local function RegisterMinimap()
   local LDB = LibStub("LibDataBroker-1.1", true)
@@ -1076,7 +1029,7 @@ local function RegisterMinimap()
     text = ADDON,
     icon = "Interface\\AddOns\\StatTrim\\Icons\\minimap",
     OnClick = function(_, button)
-      if button == "LeftButton" then StatTrim_OnCompartmentClick() end
+      if button == "LeftButton" then ToggleOptions() end
     end,
     OnTooltipShow = function(tt)
       tt:AddLine(ADDON)
@@ -1144,10 +1097,10 @@ ev:SetScript("OnEvent", function(self, event, arg)
       accDB.migrated = true
     end
     db.hidden = db.hidden or {}
-    db.known = db.known or { cats = {}, stats = {} }
+    db.known = db.known or {}
     db.known.cats = db.known.cats or {}
     db.known.stats = db.known.stats or {}
-    db.order = db.order or { cats = nil, stats = {} }
+    db.order = db.order or {}
     db.order.stats = db.order.stats or {}
     -- Remove leftover from v0.1
     local old = "Ohne Kategorie"

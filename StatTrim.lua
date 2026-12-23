@@ -253,9 +253,11 @@ local function UpdateEditButton()
     editBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     editBtn:SetFrameLevel(anchor:GetFrameLevel() + 20)
     editBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    editBtn:SetScript("OnClick", function(_, button)
+    editBtn:SetScript("OnClick", function(self, button)
       if button == "RightButton" then ToggleOptions() return end
       ToggleEditMode()
+      -- the tooltip under the mouse names the click's new meaning at once
+      if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
     end)
     editBtn:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -341,11 +343,12 @@ local function MakeTall()
   end
   local parent = sb:GetParent()
   local l, t, pl, pt = Pub(sb:GetLeft()), Pub(sb:GetTop()), Pub(parent:GetLeft()), Pub(parent:GetTop())
-  if not (l and t and pl and pt and Pub(sb:GetHeight()) and Pub(sb:GetWidth())) then return false end
+  local h, w = Pub(sb:GetHeight()), Pub(sb:GetWidth())
+  if not (l and t and pl and pt and h and w) then return false end
   local pts = {}
   for i = 1, sb:GetNumPoints() do pts[i] = { sb:GetPoint(i) } end
-  viewH = sb:GetHeight()
-  sbOrig = { pts = pts, w = sb:GetWidth(), hit = { sb:GetHitRectInsets() } }
+  viewH = h
+  sbOrig = { pts = pts, w = w, hit = { sb:GetHitRectInsets() } }
 
   proxy = proxy or CreateFrame("Frame", nil, parent)
   proxy:ClearAllPoints()
@@ -528,16 +531,24 @@ local function EditText(c, isStat)
   local label = CollectVisibleFS(c:GetRegions())
   for i = 1, #editFS do
     local r = editFS[i]
-    r.__stEdit = true
     if r == label then
-      local pts = {}
-      for j = 1, r:GetNumPoints() do pts[j] = { r:GetPoint(j) } end
-      r.__stPts = pts
-      r:ClearAllPoints()
-      for _, p in ipairs(pts) do
-        r:SetPoint(p[1], p[2], p[3], (p[4] or 0) + LABEL_SHIFT, p[5] or 0)
+      local pts, secret = {}, false
+      for j = 1, r:GetNumPoints() do
+        local p = { r:GetPoint(j) }
+        pts[j] = p
+        if issecretvalue and (issecretvalue(p[4]) or issecretvalue(p[5])) then secret = true end
+      end
+      -- a hidden (secret) offset cannot be added to: the label then stays where it is
+      if not secret then
+        r.__stEdit = true
+        r.__stPts = pts
+        r:ClearAllPoints()
+        for _, p in ipairs(pts) do
+          r:SetPoint(p[1], p[2], p[3], (p[4] or 0) + LABEL_SHIFT, p[5] or 0)
+        end
       end
     else
+      r.__stEdit = true
       r.__stAlpha = Pub(r:GetAlpha()) or 1
       r:SetAlpha(0)
     end

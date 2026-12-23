@@ -30,6 +30,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - Shared toolkit updated to BencepoUI 26 (the auction house close button of VendorFloor and TransmogSweep without its ring); no visible change here.
 - Shared toolkit updated to BencepoUI 28 (auction house helpers for VendorFloor and TransmogSweep: centred tab text, the auction house window movable by its header); no visible change here.
 - Shared toolkit updated to BencepoUI 29 (choices as dropdown rows in the Edit Mode panel, for SwingCast's strip presets later); no visible change here.
+- Shared toolkit updated to BencepoUI 30 (a confirm dialog in the popup look, for ProfCD's questions later; Edit Mode panels can be redrawn by the addon); no visible change here.
 - Code check: a stale global (`UISpecialFrames`) left the LuaLS settings, and CLAUDE.md states the taint rules; no visible change.
 - Simpler code in StatTrim itself: one helper for the checkboxes on the rows, one for hiding or showing a stat, fewer small wrappers; no visible change.
 

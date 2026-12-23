@@ -253,9 +253,11 @@ local function UpdateEditButton()
     editBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     editBtn:SetFrameLevel(anchor:GetFrameLevel() + 20)
     editBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    editBtn:SetScript("OnClick", function(_, button)
+    editBtn:SetScript("OnClick", function(self, button)
       if button == "RightButton" then ToggleOptions() return end
       ToggleEditMode()
+      -- the tooltip under the mouse names the click's new meaning at once
+      if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
     end)
     editBtn:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

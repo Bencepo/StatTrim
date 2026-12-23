@@ -27,6 +27,7 @@
 - /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
 - Fix: no Lua error in edit mode when the game hides a stat label's position as a secret value; that label then stays in place instead of moving right of its checkbox.
 - Gear icon: its tooltip switches between "show/hide and reorder stats" and "finish editing" right after the click, not only when the mouse comes back.
+- Code check: a stale global (`UISpecialFrames`) left the LuaLS settings, and CLAUDE.md states the taint rules; no visible change.
 
 ## 1.3.1
 

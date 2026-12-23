@@ -10,6 +10,7 @@
 - Shared settings window (BencepoUI 24): the round buttons at the top have no discs any more. With a background colour of your own the header gets a dark bar, so the name and the buttons stay readable on a bright colour. A new background colour applies at once everywhere, no reload needed.
 - Shared settings window (BencepoUI 25): with a background colour of your own the top of the window is near black behind the title and the round buttons and fades into your colour below, without a hard edge.
 - Shared toolkit updated to BencepoUI 26 (the auction house close button of VendorFloor and TransmogSweep without its ring); no visible change here.
+- Window with a bright background colour (silver grey and the like): the crest header now shows its dark gradient again (BencepoUI 27; it lay under the window's background).
 - Readable without a background: with the window background off, the texts get an outline.
 - Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look.
 - Short command /st opens the addon (next to the long one).

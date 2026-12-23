@@ -8,7 +8,7 @@ local abs, max, min = math.abs, math.max, math.min
 local tsort, tinsert, tremove = table.sort, tinsert, tremove
 local format = string.format
 local function Say(...) print("|cff66ccffStatTrim|r", ...) end
-local accDB, db, container, opt, editBtn, LDBIcon
+local accDB, db, prof, container, opt, editBtn, LDBIcon -- prof: the active profile (hidden, order)
 local editMode = false
 local RefreshOptions, ToggleOptions
 local EMPTY = {}
@@ -174,7 +174,7 @@ local Apply
 
 -- every checkbox (rows in edit mode, list window) ends here: hide or show a key, lay out again
 local function SetHidden(key, hidden)
-  db.hidden[key] = hidden or nil
+  prof.hidden[key] = hidden or nil
   Apply()
   if opt and opt:IsShown() then RefreshOptions() end
 end
@@ -283,8 +283,8 @@ local Relayout
 
 local function Active()
   if editMode then return true end
-  if next(db.hidden) then return true end
-  if db.order.cats or next(db.order.stats) then return true end
+  if next(prof.hidden) then return true end
+  if prof.order.cats or next(prof.order.stats) then return true end
   return false
 end
 
@@ -387,7 +387,7 @@ local function Move(kind, cat, label, dir)
       break
     end
   end
-  if kind == "cat" then db.order.cats = list else db.order.stats[cat] = list end
+  if kind == "cat" then prof.order.cats = list else prof.order.stats[cat] = list end
   Apply()
 end
 
@@ -607,10 +607,10 @@ local function PositionRows()
         SetVisual(c, "hide")
       elseif editMode and it.cat then
         local t = Controls(c)
-        local catOff = db.hidden[it.cat]
+        local catOff = prof.hidden[it.cat]
         if it.stat then
           t.cb.key = Key(it.cat, it.label)
-          t.cb:SetChecked(not db.hidden[t.cb.key])
+          t.cb:SetChecked(not prof.hidden[t.cb.key])
           if catOff then t.cb:Disable() else t.cb:Enable() end
           t.name:Hide()
           t.up.kind, t.down.kind = "stat", "stat"
@@ -618,7 +618,7 @@ local function PositionRows()
           t.cb.key = it.cat
           t.cb:SetChecked(not catOff); t.cb:Enable()
           t.name.key = it.cat .. "##name"
-          t.name:SetChecked(not db.hidden[t.name.key]); t.name:Show()
+          t.name:SetChecked(not prof.hidden[t.name.key]); t.name:Show()
           t.up.kind, t.down.kind = "cat", "cat"
         end
         SetTip(t.cb, it.stat and "Show stat" or "Show whole category")
@@ -695,7 +695,7 @@ local function DoRelayout()
   -- Category order
   local catPos = {}
   for i = 1, #cats do catPos[cats[i]] = i end
-  sortCatRank = BuildRankMap(db.order.cats)
+  sortCatRank = BuildRankMap(prof.order.cats)
   sortCatPos = catPos
   tsort(cats, SortCats)
   curCats = cats
@@ -705,7 +705,7 @@ local function DoRelayout()
   for i = 1, #cats do
     local c = cats[i]
     local b = blocks[c]
-    if db.hidden[c .. "##name"] and #groups > 0 then
+    if prof.hidden[c .. "##name"] and #groups > 0 then
       local g = groups[#groups]
       for j = 1, #b.stats do g.stats[#g.stats + 1] = b.stats[j] end
       g.extra[#g.extra + 1] = b.header
@@ -718,7 +718,7 @@ local function DoRelayout()
   curStats = {}
   for gi = 1, #groups do
     local g = groups[gi]
-    local order = db.order.stats[g.cat]
+    local order = prof.order.stats[g.cat]
     -- merged stats are keyed with their own category, so equal labels stay apart
     for p = 1, #g.stats do
       local it = g.stats[p]
@@ -738,10 +738,10 @@ local function DoRelayout()
     local allOff = #g.stats > 0
     for p = 1, #g.stats do
       local it = g.stats[p]
-      it.hide = db.hidden[it.cat] or db.hidden[Key(it.cat, it.label)]
+      it.hide = prof.hidden[it.cat] or prof.hidden[Key(it.cat, it.label)]
       if not it.hide then allOff = false end
     end
-    g.header.hide = db.hidden[g.cat] or db.hidden[g.cat .. "##name"] or allOff
+    g.header.hide = prof.hidden[g.cat] or prof.hidden[g.cat .. "##name"] or allOff
     for p = 1, #g.extra do g.extra[p].hide = true end
   end
 
@@ -848,12 +848,131 @@ function Apply(fromPoll)
 end
 
 ---------------------------------------------------------------------------
+-- Profiles (#27): hidden stats and order live account-wide in StatTrimDB.profiles, so another
+-- character's setup can be copied. A character uses "Name - Realm"; with one profile per spec on,
+-- "Name - Realm: Tree". The rows seen (db.known) stay per character.
+---------------------------------------------------------------------------
+local charKey, profKey
+
+-- a fresh profile, or a copy of src (a profile, or the per-character tables before profiles)
+local function NewProfile(src)
+  local p = { hidden = {}, order = { stats = {} } }
+  if src and type(src.hidden) == "table" then p.hidden = CopyTable(src.hidden) end
+  if src and type(src.order) == "table" then
+    p.order = CopyTable(src.order)
+    p.order.stats = p.order.stats or {}
+  end
+  return p
+end
+
+-- The talent tree with the most points; nil without points or when the game hides them.
+-- GetTalentTabInfo: name, icon, points (Classic) or id, name, description, icon, points (later clients).
+local function SpecName()
+  if not (GetTalentTabInfo and GetNumTalentTabs) then return nil end
+  local n = Pub(GetNumTalentTabs())
+  if type(n) ~= "number" then return nil end
+  local best, bestPts = nil, 0
+  for i = 1, n do
+    local r = { pcall(GetTalentTabInfo, i) }
+    local name, pts
+    if r[1] and type(r[2]) == "string" then name, pts = r[2], r[4]
+    elseif r[1] then name, pts = r[3], r[6] end
+    name, pts = Pub(name), Pub(pts)
+    if type(name) == "string" and type(pts) == "number" and pts > bestPts then
+      best, bestPts = name, pts
+    end
+  end
+  return best
+end
+
+local function ProfileKey()
+  local spec = db.perSpec and SpecName()
+  return spec and (charKey .. ": " .. spec) or charKey
+end
+
+-- Picks the profile for this character and spec; a new spec profile starts as a copy of the
+-- character's own. True when the active profile changed.
+local function SelectProfile()
+  local profiles, key = accDB.profiles, ProfileKey()
+  if not profiles[key] then profiles[key] = NewProfile(profiles[charKey]) end
+  if prof == profiles[key] then return false end
+  prof, profKey = profiles[key], key
+  return true
+end
+
+-- after a spec change or the per-spec switch: lay out with the new profile
+local function UseProfile()
+  if not SelectProfile() then return end
+  Apply()
+  if opt and opt:IsShown() then RefreshOptions() end
+end
+
+local function InitProfiles()
+  accDB.profiles = accDB.profiles or {}
+  charKey = (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+  -- before 2.x the setup lived in StatTrimCharDB; it becomes this character's own profile
+  -- (the old tables stay there untouched, so an older version still finds them)
+  if not accDB.profiles[charKey] then accDB.profiles[charKey] = NewProfile(db) end
+  SelectProfile()
+end
+
+-- Overwrites the active profile with a copy of another one.
+local function CopyProfile(key)
+  local src = accDB.profiles[key]
+  if not src or src == prof then return end
+  local p = NewProfile(src)
+  prof.hidden, prof.order = p.hidden, p.order
+  Apply()
+  if opt and opt:IsShown() then RefreshOptions() end
+end
+
+local function DeleteProfile(key)
+  if key ~= profKey and key ~= charKey then accDB.profiles[key] = nil end
+end
+
+-- Role templates: a template hides the categories whose name holds one of its words and the
+-- listed stats of a category (by its word), and shows everything else. The order stays.
+local TEMPLATES = {
+  { "TANK", "Tank", cats = { "spell", "ranged" } },
+  { "HEALER", "Healer", cats = { "melee", "ranged" }, stats = { spell = { "hit" } } },
+  { "MELEE", "Melee", cats = { "spell", "ranged" } },
+  { "CASTER", "Caster", cats = { "melee", "ranged" }, stats = { spell = { "bonus healing" } } },
+  { "HUNTER", "Hunter", cats = { "spell", "melee" } },
+}
+
+local function HasWord(text, words)
+  text = text:lower()
+  for _, w in ipairs(words) do
+    if text:find(w, 1, true) then return true end
+  end
+  return false
+end
+
+local function ApplyTemplate(t)
+  wipe(prof.hidden)
+  for _, cat in ipairs(db.known.cats) do
+    if HasWord(cat, t.cats) then prof.hidden[cat] = true end
+    for word, stats in next, t.stats or EMPTY do
+      if cat:lower():find(word, 1, true) then
+        for _, stat in ipairs(db.known.stats[cat] or EMPTY) do
+          for _, want in ipairs(stats) do
+            if stat:lower() == want then prof.hidden[Key(cat, stat)] = true end
+          end
+        end
+      end
+    end
+  end
+  Apply()
+  if opt and opt:IsShown() then RefreshOptions() end
+end
+
+---------------------------------------------------------------------------
 -- List window: every known category and stat with a checkbox (BencepoUI, like the
 -- settings of the other Bencepo addons; "Report a bug" sits in its footer)
 ---------------------------------------------------------------------------
 local BUG_URL = "https://github.com/Bencepo/StatTrim/issues/new/choose"
 local ACCENT = { 0.118, 0.788, 0.235, 1 } -- the green of the logo
-local OPT_W, OPT_H = 340, 640
+local OPT_W, OPT_H = 340, 720
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CHECK_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 
@@ -919,11 +1038,12 @@ local function GetFold(i)
 end
 
 function RefreshOptions()
+  opt.profText:SetText("Profile: |cffffffff" .. profKey .. "|r")
   opt.empty:SetShown(#db.known.cats == 0)
   local i, y = 0, 2
   local open = accDB.openCats or EMPTY
   for ci, cat in ipairs(db.known.cats) do
-    local catHidden = db.hidden[cat]
+    local catHidden = prof.hidden[cat]
     local fold = GetFold(ci)
     fold:ClearAllPoints()
     fold:SetPoint("TOPLEFT", 0, -y)
@@ -941,7 +1061,7 @@ function RefreshOptions()
       local scb = GetCheck(i)
       PlaceCheck(scb, 40, y, false)
       scb.key = Key(cat, stat)
-      scb:SetChecked(not db.hidden[scb.key])
+      scb:SetChecked(not prof.hidden[scb.key])
       scb.label:SetText(stat)
       -- a hidden category hides its stats too: their boxes are greyed out
       if catHidden then scb:Disable(); scb:SetAlpha(0.4) else scb:Enable(); scb:SetAlpha(1) end
@@ -955,13 +1075,13 @@ function RefreshOptions()
 end
 
 local function ResetHidden()
-  wipe(db.hidden)
+  wipe(prof.hidden)
   Apply()
   if opt and opt:IsShown() then RefreshOptions() end
 end
 
 local function ResetOrder()
-  db.order = { stats = {} }
+  prof.order = { stats = {} }
   Apply()
 end
 
@@ -997,8 +1117,49 @@ local function BuildOptions()
   opt:Check(16, ct - 78, "Minimap button", "Show the StatTrim button at the minimap.",
     function() return not accDB.minimap.hide end, SetMinimapShown)
   opt:WindowLook(UI:Look(accDB), ct - 108)
+  -- profiles: the active one, role templates, copy and remove, one per spec
+  local py = ct - 216
+  opt.profText = opt:Text(16, py, "", OPT_W - 32)
+  local function Ask(text, args, accept, fn)
+    UI:Confirm(opt.T, { title = "StatTrim", text = text, args = args, accept = accept, onAccept = fn })
+  end
+  local function TemplateItems()
+    local list = {}
+    for i, t in ipairs(TEMPLATES) do list[i] = { t[1], t[2] } end
+    return list
+  end
+  -- every profile but the active one; for removal also not this character's own
+  local function Profiles(forRemove)
+    local list = {}
+    for key in next, accDB.profiles do
+      if key ~= profKey and not (forRemove and key == charKey) then list[#list + 1] = { key, key } end
+    end
+    tsort(list, function(a, b) return a[1] < b[1] end)
+    return list
+  end
+  local function OtherProfiles() return Profiles(false) end
+  local function RemovableProfiles() return Profiles(true) end
+  local function None() return nil end
+  opt:Dropdown(16, py - 20, "Template", 130, TemplateItems, None, function(v)
+    if #db.known.cats == 0 then Say("Open the character window once, so StatTrim knows the categories.") return end
+    for _, t in ipairs(TEMPLATES) do
+      if t[1] == v then
+        Ask("Apply the %s template to %s? It hides what that role does not need and shows everything else. The order stays.",
+          { t[2], profKey }, "Apply", function() ApplyTemplate(t) end)
+      end
+    end
+  end, "Hides the categories and stats a role does not need, in the active profile. You can change it afterwards.", "Choose a role")
+  opt:Dropdown(176, py - 20, "Copy from", 148, OtherProfiles, None, function(v)
+    Ask("Copy the hidden stats and the order of %s into %s? This replaces the setup of %s.",
+      { v, profKey, profKey }, "Copy", function() CopyProfile(v) end)
+  end, "Replaces the active profile with a copy of another character's or spec's profile.", "Choose a profile")
+  opt:Check(16, py - 85, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
+    function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
+  opt:Dropdown(176, py - 64, "Remove a profile", 148, RemovableProfiles, None, function(v)
+    Ask("Remove the profile %s? This cannot be undone.", { v }, "Remove", function() DeleteProfile(v) end)
+  end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
   local sf = CreateFrame("ScrollFrame", nil, opt, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 16, ct - 112 - 104)
+  sf:SetPoint("TOPLEFT", 16, py - 112)
   sf:SetPoint("BOTTOMRIGHT", opt, "BOTTOMRIGHT", -30, 16)
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)
@@ -1012,7 +1173,7 @@ local function BuildOptions()
 end
 
 function ToggleOptions()
-  if not db then return end
+  if not prof then return end
   if not opt then BuildOptions() end
   if opt:IsShown() then opt:Hide() else RefreshOptions(); opt:Show() end
 end
@@ -1076,6 +1237,9 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+-- talent changes for one profile per spec; not every client knows every event
+local TALENT_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true }
+for e in next, TALENT_EVENTS do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(self, event, arg)
   if event == "ADDON_LOADED" and arg == ADDON then
     self:UnregisterEvent("ADDON_LOADED")
@@ -1096,20 +1260,19 @@ ev:SetScript("OnEvent", function(self, event, arg)
       if type(accDB.order) == "table" then db.order = CopyTable(accDB.order) end
       accDB.migrated = true
     end
-    db.hidden = db.hidden or {}
     db.known = db.known or {}
     db.known.cats = db.known.cats or {}
     db.known.stats = db.known.stats or {}
-    db.order = db.order or {}
-    db.order.stats = db.order.stats or {}
     -- Remove leftover from v0.1
     local old = "Ohne Kategorie"
     if db.known.stats[old] then
       db.known.stats[old] = nil
       for i = #db.known.cats, 1, -1 do if db.known.cats[i] == old then tremove(db.known.cats, i) end end
     end
+  elseif TALENT_EVENTS[event] then
+    if prof and db.perSpec then UseProfile() end
   elseif event == "PLAYER_REGEN_ENABLED" then
-    if not db then return end
+    if not prof then return end
     -- Finish deferred restore or relayout once combat ends.
     if tall and not Active() then
       RestoreAll()
@@ -1119,6 +1282,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
     end
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent("PLAYER_LOGIN")
+    InitProfiles()
     RegisterMinimap()
     if not CharacterFrame then
       Say("CharacterFrame not found – addon inactive.")
@@ -1131,7 +1295,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
       local wasEdit = editMode
       editMode = false
       if editBtn then editBtn:UnlockHighlight() end
-      if wasEdit and db then
+      if wasEdit and prof then
         if not Active() then
           RestoreAll()
         elseif container then
@@ -1150,7 +1314,7 @@ SLASH_STATTRIM1 = "/stattrim"
 SLASH_STATTRIM2 = "/stt"
 SLASH_STATTRIM3 = "/st"
 SlashCmdList.STATTRIM = function(msg)
-  if not db then return end
+  if not prof then return end
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "dump" then Dump()
   elseif msg == "reset" then ResetHidden()

@@ -11,6 +11,7 @@
 - **Hide categories or stats.** A checkbox on every row.
 - **Merge categories.** Hide just a category name: its stats join the category above.
 - **Reorder.** Move categories and stats up and down with arrows.
+- **Profiles.** Per character or per spec, copy another character's setup, or start from a role template.
 - **Edit in the window.** The gear icon above the stats panel switches edit mode on and off.
 
 ## How to use

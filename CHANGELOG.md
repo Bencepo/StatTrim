@@ -6,6 +6,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 
 ### New
 
+- Profiles: your hidden stats and order are a profile, saved for all characters. The list window shows the active one and can copy another character's profile, apply a role template (Tank, Healer, Melee, Caster, Hunter) or remove old profiles. "One profile per spec" gives each talent tree its own profile and switches with your main tree. Your current setup becomes your character's profile.
 - Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look.
 - Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload.
 - The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.

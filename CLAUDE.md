@@ -12,6 +12,7 @@ StatTrim: hide, merge and reorder categories and stats in the character window o
 
 - Edit mode (gear icon above the stats panel): a checkbox and arrows on every row, right in the character window. Ben wanted this in the window itself, not in a separate list.
 - Normal mode: unchecked rows are removed and the rest move up. A hidden category title lets its stats join the category above.
+- Profiles (#27): `StatTrimDB.profiles[key] = { hidden, order }`, account-wide; `prof` is the active one, `profKey` its key: "Name - Realm", with `StatTrimCharDB.perSpec` "Name - Realm: Tree" (the talent tree with the most points, `SpecName`; talent events switch it). A new spec profile starts as a copy of the character's. `db.known` (rows seen) stays per character. The pre-profile `StatTrimCharDB.hidden`/`order` become the character's profile once and stay untouched for older versions. Role templates (`TEMPLATES`) hide categories by a word in their name and single stats.
 - Rows are identified by their visible text (`RowInfo`, `Clean`); colour codes and secret values are stripped.
 - ScrollBox path is taint-safe: never touch Blizzard's data provider, only re-lay out after its `Update` (hooksecurefunc). Works in combat; layout changes that need it wait for `PLAYER_REGEN_ENABLED`.
 

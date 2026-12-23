@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+StatTrim 2.0: a new look for the list window with foldable categories, a window look of your own, short commands, and fixes for taint, hidden (secret) label positions and the gear icon tooltip.
+
+### New
+
+- Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look.
+- Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload.
+- The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.
+- Short command /st opens the addon (next to the long one).
+- /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
+
+### Look
+
+- New look of the list window: the logo large at the top with the name in Cinzel, Report a bug, Ko-fi and the website as round buttons, Show all, Rescan list and Default order as tiles at the top, a switch for the minimap button.
+- Section titles are centred; dropdowns stay inside the window (a long choice uses a smaller font) and show a chevron.
+- Settings: the options of a section are centred from top to bottom; with one column also from left to right.
+- Settings: switch labels and slider bars always stay inside their section (smaller font or a second line where needed).
+- No text in the windows is cut off any more: buttons, tiles and dropdowns grow or wrap to fit their text.
+- Readable without a background: with the window background off, the texts get an outline.
 - The logo in the game (header of the windows) is round now, without the dark square corners, so it fits every background colour.
 - Shared settings window (BencepoUI 20): simpler and faster code, no visible change.
 - Shared settings window (BencepoUI 21): the colour boxes of the window look (background and accent colour) open a small colour picker in the addon's look, with 16 presets and a hex field, instead of the game's. The prompt to reload after a style or accent change is a small window in the same look.
@@ -10,24 +28,17 @@
 - Shared settings window (BencepoUI 24): the round buttons at the top have no discs any more. With a background colour of your own the header gets a dark bar, so the name and the buttons stay readable on a bright colour. A new background colour applies at once everywhere, no reload needed.
 - Shared settings window (BencepoUI 25): with a background colour of your own the top of the window is near black behind the title and the round buttons and fades into your colour below, without a hard edge.
 - Shared toolkit updated to BencepoUI 26 (the auction house close button of VendorFloor and TransmogSweep without its ring); no visible change here.
-- Window with a bright background colour (silver grey and the like): the crest header now shows its dark gradient again (BencepoUI 27; it lay under the window's background).
 - Shared toolkit updated to BencepoUI 28 (auction house helpers for VendorFloor and TransmogSweep: centred tab text, the auction house window movable by its header); no visible change here.
 - Shared toolkit updated to BencepoUI 29 (choices as dropdown rows in the Edit Mode panel, for SwingCast's strip presets later); no visible change here.
-- Readable without a background: with the window background off, the texts get an outline.
-- Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look.
-- Short command /st opens the addon (next to the long one).
+- Code check: a stale global (`UISpecialFrames`) left the LuaLS settings, and CLAUDE.md states the taint rules; no visible change.
+- Simpler code in StatTrim itself: one helper for the checkboxes on the rows, one for hiding or showing a stat, fewer small wrappers; no visible change.
+
+### Fixes
+
 - Fix: the settings toolkit no longer taints the game's popups and Escape menu (blocked actions such as stopping a cast or opening the spellbook).
-- Settings: the options of a section are centred from top to bottom; with one column also from left to right.
-- Settings: switch labels and slider bars always stay inside their section (smaller font or a second line where needed).
-- Section titles are centred; dropdowns stay inside the window (a long choice uses a smaller font) and show a chevron.
-- No text in the windows is cut off any more: buttons, tiles and dropdowns grow or wrap to fit their text.
-- New look of the list window: the logo large at the top with the name in Cinzel, Report a bug, Ko-fi and the website as round buttons, Show all, Rescan list and Default order as tiles at the top, a switch for the minimap button.
-- The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.
-- Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload.
-- /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
+- Window with a bright background colour (silver grey and the like): the crest header now shows its dark gradient again (BencepoUI 27; it lay under the window's background).
 - Fix: no Lua error in edit mode when the game hides a stat label's position as a secret value; that label then stays in place instead of moving right of its checkbox.
 - Gear icon: its tooltip switches between "show/hide and reorder stats" and "finish editing" right after the click, not only when the mouse comes back.
-- Code check: a stale global (`UISpecialFrames`) left the LuaLS settings, and CLAUDE.md states the taint rules; no visible change.
 
 ## 1.3.1
 

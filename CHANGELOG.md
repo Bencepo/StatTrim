@@ -6,6 +6,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 
 ### New
 
+- Item levels (#33, replaces Simple Item Level): every equipped slot in the character window shows its item level in the bottom right corner, in the colour of the item's quality and outlined so it reads on any icon. The average item level of your equipped gear is a new stat row in General; hide it or move it like any other stat. New section "Item levels" in the list window with a switch per place: Character window (on), Inspect window, Bags, Merchant and Loot (off at first), and the Average row. Items without an item level (trade goods, bags, shirts, tabards) show nothing.
 - Profiles: your hidden stats and order are a profile, saved for all characters. The list window shows the active one and can copy another character's profile, apply a role template (Tank, Healer, Melee, Caster, Hunter) or remove old profiles. "One profile per spec" gives each talent tree its own profile and switches with your main tree. Your current setup becomes your character's profile.
 - Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look.
 - Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload.

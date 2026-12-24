@@ -10,9 +10,23 @@
   ],
   "diagnostics.globals": [
     "CharacterFrame",
+    "ContainerFrameCombinedBags",
+    "ContainerFrame_Update",
     "GameTooltip_Hide",
     "GetNumTalentTabs",
     "GetTalentTabInfo",
+    "InspectFrame",
+    "InspectPaperDollItemSlotButton_Update",
+    "LOOTFRAME_NUMBUTTONS",
+    "LootFrame",
+    "LootFrame_Update",
+    "MERCHANT_ITEMS_PER_PAGE",
+    "MerchantFrame",
+    "MerchantFrame_UpdateBuybackInfo",
+    "MerchantFrame_UpdateMerchantInfo",
+    "NUM_CONTAINER_FRAMES",
+    "PaperDollItemSlotButton_Update",
+    "STANDARD_TEXT_FONT",
     "SlashCmdList",
     "issecretvalue"
   ]

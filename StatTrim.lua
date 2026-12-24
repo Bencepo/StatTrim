@@ -1143,7 +1143,7 @@ local function BuildOptions()
   local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style, UI:Look(accDB))
   opt = UI:CreateWindow({
     name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
-    width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
+    width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL, compact = 52,
   })
   -- under the crest: the list tools as tiles and the list, then Profiles and Appearance as
   -- sections (closed at first, like in the other Bencepo addons)
@@ -1225,6 +1225,10 @@ local function BuildOptions()
     function() return not accDB.minimap.hide end, SetMinimapShown)
   sec:WindowLook(UI:Look(accDB), -58)
 
+  -- settings strings and the import offer on new characters (BencepoUI 33)
+  sec = opt:Section("share", "Share settings", 64, false, "users")
+  sec:ShareSettings(16, -8)
+
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)
   sf:SetScrollChild(opt.content)
@@ -1298,6 +1302,76 @@ end
 -- Init
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
+-- Report a bug, What's new, settings strings and the import offer on new characters (BencepoUI 33).
+-- Read before InitProfiles makes this character's profile. The offer copies a character's profiles
+-- (one per spec too) from a character of the same class; accDB.chars notes each one's class.
+function ns.Shared()
+  local UI = LibStub("BencepoUI-1.0")
+  if not UI.Register then return end
+  accDB.profiles = accDB.profiles or {}
+  accDB.chars = type(accDB.chars) == "table" and accDB.chars or {}
+  local me = (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+  local _, class = UnitClass("player")
+  local had = accDB.profiles[me] ~= nil or db.hidden ~= nil
+  local function count(t) local n = 0 for _ in pairs(type(t) == "table" and t or {}) do n = n + 1 end return n end
+  -- a character's profiles: its own and its spec ones ("Name - Realm: Tree")
+  local function own(key)
+    local out = {}
+    for k, p in pairs(accDB.profiles) do
+      if k == key then out[""] = p
+      elseif k:sub(1, #key + 2) == key .. ": " then out[k:sub(#key + 3)] = p end
+    end
+    return out
+  end
+  UI:Register(ADDON, { sv = accDB, theme = function() return opt and opt.T or UI:ApplyStyle({ accent = ACCENT }, accDB.style, UI:Look(accDB)) end,
+    bugUrl = BUG_URL, site = "https://bencepo.github.io/stattrim/", whatsNew = ns.WhatsNew,
+    share = { version = 1, db = function() return accDB end, keys = { "style", "look" },
+      names = { { "profiles", "Profiles" } } },
+    offer = {
+      has = function() return had end,
+      sources = function()
+        local list = {}
+        for key, c in pairs(accDB.chars) do
+          if key ~= me and type(c) == "table" and c.class == class and accDB.profiles[key] then
+            list[#list + 1] = { key, key, c.seen or 0 }
+          end
+        end
+        table.sort(list, function(a, b) return a[3] > b[3] end)
+        return list
+      end,
+      data = function(key) return own(key) end,
+      rows = function(data)
+        local rows = {}
+        for spec, p in pairs(data) do
+          local now = accDB.profiles[spec == "" and me or (me .. ": " .. spec)]
+          rows[#rows + 1] = { label = spec == "" and "Profile" or ("Profile: " .. spec),
+            now = now and (count(now.hidden) .. " hidden") or "new", new = count(p.hidden) .. " hidden" }
+        end
+        table.sort(rows, function(a, b) return a.label < b.label end)
+        return rows
+      end,
+      apply = function(data)
+        local specs = false
+        for spec, p in pairs(data) do
+          local key = spec == "" and me or (me .. ": " .. spec)
+          local dst, src = accDB.profiles[key], NewProfile(p)
+          if dst then
+            dst.hidden, dst.order, dst.show = src.hidden, src.order, src.show
+          else
+            accDB.profiles[key] = src
+          end
+          if spec ~= "" then specs = true end
+        end
+        if specs then db.perSpec = true end
+        prof = nil
+        UseProfile()
+      end,
+      reload = false,
+    },
+  })
+  accDB.chars[me] = { class = class, seen = time() }
+end
+
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -1346,6 +1420,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
     end
   elseif event == "PLAYER_LOGIN" then
     self:UnregisterEvent("PLAYER_LOGIN")
+    pcall(ns.Shared)
     InitProfiles()
     RegisterMinimap()
     if not CharacterFrame then
@@ -1379,6 +1454,7 @@ SLASH_STATTRIM2 = "/stt"
 SLASH_STATTRIM3 = "/st"
 SlashCmdList.STATTRIM = function(msg)
   if not prof then return end
+  LibStub("BencepoUI-1.0"):Trail(ADDON, "/stt " .. tostring(msg or ""))
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "dump" then Dump()
   elseif msg == "reset" then ResetHidden()

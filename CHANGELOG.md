@@ -12,7 +12,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.
 - Short command /st opens the addon (next to the long one).
 - /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
-- Role templates show only the few stats a role needs, by their name in the stats panel, and hide everything else, General and Resistances included: Tank shows Stamina, Armor, Defense, Dodge, Parry and Hit Chance; Melee Strength, Agility, Attack Power, Hit Chance, Critical Strike and Haste; Hunter Agility, Ranged Attack Power, Hit Chance, Critical Strike and Haste; Caster Intellect, Spell Damage, Hit Chance, Critical Strike and Haste; Healer Intellect, Spirit, Spell Healing, Critical Strike and Haste. A category with nothing left loses its title too. The order stays.
+- Role templates show only the few stats a role needs, by their name in the stats panel, and hide everything else, General and Resistances included: Tank shows Stamina, Defense, Armor, Dodge, Parry and Hit Chance; Melee Hit Chance, Strength, Agility, Critical Strike, Attack Power and the weapon damage (Main Hand, and Off Hand and Ranged where shown); Hunter Hit Chance, Agility, Ranged Attack Power, Critical Strike and Ranged weapon damage; Caster Spell Damage, Hit Chance, Critical Strike and Intellect; Healer Spell Healing, Intellect, Spirit and Critical Strike. Haste is left out to keep them short; tick it if you want it. A category with nothing left loses its title too. The order stays.
 
 ### Look
 

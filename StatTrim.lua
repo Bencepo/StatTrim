@@ -986,12 +986,15 @@ end
 -- is hidden, General and Resistances included, also rows seen later (a new power bar) and rows a
 -- class lacks. A category with no stat left loses its title too (see DoRelayout). A template
 -- only hides and shows: the order stays, and a box ticked afterwards wins over it.
+-- The lists follow the Classic stat priorities, most important first (comment 8027378301);
+-- Haste is left out on purpose (the player can tick it), MP5 has no row in Forever. Melee and
+-- Hunter keep their weapon damage rows (comment 8027836309); a row the game does not show is skipped.
 local TEMPLATES = {
-  { "TANK", "Tank", "Stamina", "Armor", "Defense", "Dodge", "Parry", "Hit Chance" },
-  { "MELEE", "Melee", "Strength", "Agility", "Attack Power", "Hit Chance", "Critical Strike", "Haste" },
-  { "HUNTER", "Hunter", "Agility", "Ranged Attack Power", "Hit Chance", "Critical Strike", "Haste" },
-  { "CASTER", "Caster", "Intellect", "Spell Damage", "Hit Chance", "Critical Strike", "Haste" },
-  { "HEALER", "Healer", "Intellect", "Spirit", "Spell Healing", "Critical Strike", "Haste" },
+  { "TANK", "Tank", "Stamina", "Defense", "Armor", "Dodge", "Parry", "Hit Chance" },
+  { "MELEE", "Melee", "Hit Chance", "Strength", "Agility", "Critical Strike", "Attack Power", "Main Hand", "Off Hand", "Ranged" },
+  { "HUNTER", "Hunter", "Hit Chance", "Agility", "Ranged Attack Power", "Critical Strike", "Ranged" },
+  { "CASTER", "Caster", "Spell Damage", "Hit Chance", "Critical Strike", "Intellect" },
+  { "HEALER", "Healer", "Spell Healing", "Intellect", "Spirit", "Critical Strike" },
 }
 
 local function ApplyTemplate(t)

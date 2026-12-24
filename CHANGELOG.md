@@ -6,6 +6,8 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 
 ### New
 
+- Item levels in Baganator: with the Bags switch on, Baganator's bags and bank show the item level too, at the point chosen under Position on the icon (Baganator corner widget "StatTrim: item level").
+- Item levels show right away: gear whose data the game had not loaded yet gets its number as soon as the data arrives, in the game's bags and in Baganator, instead of after the next bag update.
 - Item levels: choose where the number sits on the icon (top, centre, bottom; left, middle, right) in the Item levels section.
 - Item levels (#33, replaces Simple Item Level): every equipped slot in the character window shows its item level in the bottom right corner, in the colour of the item's quality and outlined so it reads on any icon. The average item level of your equipped gear is a new stat row in General; hide it or move it like any other stat. New section "Item levels" in the list window with a switch per place: Character window (on), Inspect window, Bags, Merchant and Loot (off at first), and the Average row. Items without an item level (trade goods, bags, shirts, tabards) show nothing.
 - Settings window with a compact header (logo next to the name, Report a bug and What's new as round buttons); the sections still open and close and remember it. New section "Share settings" (BencepoUI 33).

@@ -19,8 +19,12 @@ local NO_LEVEL_LOC = { [""] = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_NON
 
 local cfg -- StatTrimDB.itemLevels
 local cache, cacheN = {}, 0 -- link -> { level, quality } or false (no item level)
-local waiting = false -- some item had no data yet: refresh once it arrives
+-- Items whose data was not loaded yet: link -> tries. Each try is a refresh of every place, after
+-- GET_ITEM_INFO_RECEIVED for one of these items or after a short timer; at most MAX_TRIES per link.
+local tries, wantID, MAX_TRIES = {}, {}, 10
 local overlays = {} -- button -> place
+local Later -- set below: a refresh of every place once item data may be there
+local function Global(name) return _G[name] end
 
 local function Pub(v)
   if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
@@ -57,7 +61,22 @@ local function LevelOf(link)
     return nil
   end
   local name, _, rawQuality, base = GetInfo(link)
-  if not name then waiting = true; return nil end -- the game sends GET_ITEM_INFO_RECEIVED
+  if not name then
+    -- not loaded yet: ask for it and paint again once it arrives (or a little later), so the
+    -- number shows right away instead of after the next bag or window update (Ben, Dec 2026)
+    local n = (tries[link] or 0) + 1
+    tries[link] = n
+    if n <= MAX_TRIES then
+      local id = GetInfoInstant(link)
+      if id then
+        wantID[id] = true
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+      end
+      if Later then Later() end
+    end
+    return nil
+  end
+  tries[link] = nil
   local level = GetDetailed and Pub((GetDetailed(link))) or Pub(base)
   local q = Pub(rawQuality)
   if not level or level <= 0 then
@@ -193,6 +212,83 @@ end
 local function UpdateBags()
   local list = BagFrames()
   for i = 1, #list do UpdateBagFrame(list[i]) end
+end
+
+---------------------------------------------------------------------------
+-- Baganator (optional, only when it is loaded): a corner widget through its public plugin API.
+-- Baganator places widgets only in corners: the widget goes to the corner nearest to the chosen
+-- point, the number itself is anchored on Baganator's button at the exact point.
+---------------------------------------------------------------------------
+local bagan = { on = false, widgets = setmetatable({}, { __mode = "k" }) } -- widget -> its button
+
+local function NearestCorner(pos)
+  local v = pos:find("TOP") and "top" or "bottom"
+  local h = pos:find("LEFT") and "left" or "right"
+  return v .. "_" .. h
+end
+
+local function BaganText(widget, button)
+  local fs = widget.text
+  local pos = ns.ILvlPos()
+  if fs.__stPos ~= pos then
+    fs.__stPos = pos
+    local off = ns.ILVL_OFFSETS[pos]
+    fs:ClearAllPoints()
+    fs:SetPoint(pos, button, pos, off[1], off[2])
+    fs:SetJustifyH(pos:find("LEFT") and "LEFT" or pos:find("RIGHT") and "RIGHT" or "CENTER")
+  end
+end
+
+-- true: show the widget, false: hide it, nil: the item is still loading (Baganator asks again,
+-- and Later refreshes Baganator's buttons once the data is there)
+local function BaganUpdate(widget, details)
+  local button = bagan.widgets[widget]
+  if not button or not On("bags") then return false end
+  local link = type(details) == "table" and Pub(details.itemLink) or nil
+  if type(link) ~= "string" then return false end
+  local level, quality = LevelOf(link)
+  if not level then
+    if tries[link] and tries[link] <= MAX_TRIES then return nil end
+    return false
+  end
+  BaganText(widget, button)
+  local r, g, b = 1, 1, 1
+  if quality and QualityColor then
+    local ok, qr, qg, qb = pcall(QualityColor, quality)
+    if ok and qr then r, g, b = qr, qg, qb end
+  end
+  widget.text:SetTextColor(r, g, b)
+  widget.text:SetText(floor(level + 0.5))
+  return true
+end
+
+local function BaganRefresh()
+  local bag = Global("Baganator")
+  local api = bag and bag.API
+  if bagan.on and api and api.RequestItemButtonsRefresh then pcall(api.RequestItemButtonsRefresh) end
+end
+
+local function HookBaganator()
+  local bag = Global("Baganator")
+  local api = bag and bag.API
+  if bagan.on or not (api and api.RegisterCornerWidget) then return end
+  bagan.on = true
+  pcall(api.RegisterCornerWidget, "StatTrim: item level", "stattrim_itemlevel", function(widget, details)
+    local ok, r = pcall(BaganUpdate, widget, details)
+    if ok then return r end
+    return false
+  end, function(button)
+    local widget = CreateFrame("Frame", nil, button)
+    widget:SetSize(18, 12)
+    local fs = widget:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 1)
+    widget.text = fs
+    bagan.widgets[widget] = button
+    BaganText(widget, button)
+    return widget
+  end, { corner = NearestCorner(ns.ILvlPos()), priority = 1 })
 end
 
 ---------------------------------------------------------------------------
@@ -381,13 +477,13 @@ function ns.ILvlRowOn() return On("row") end
 -- Settings (StatTrim's window adds the switches) and refresh
 ---------------------------------------------------------------------------
 local function RefreshAll()
-  waiting = false
   UpdateCharacter()
   UpdateInspect()
   UpdateBags()
   UpdateMerchant()
   UpdateLoot()
   RowText()
+  BaganRefresh()
   -- a place switched off: hide what it showed
   for b, place in next, overlays do
     if not On(place) and b.__stILvl then b.__stILvl:Hide() end
@@ -397,7 +493,7 @@ end
 ns.ILvlPlaces = {
   { "char", "Character window", "Item level on each equipped slot of your character window." },
   { "inspect", "Inspect window", "Item level on the gear of the player you inspect." },
-  { "bags", "Bags", "Item level on gear in the game's own bag windows." },
+  { "bags", "Bags", "Item level on gear in your bags: the game's own bag windows and, when it is loaded, Baganator (its bags and bank; corner widget \"StatTrim: item level\" in Baganator's settings)." },
   { "merchant", "Merchant", "Item level on gear a merchant sells or buys back." },
   { "loot", "Loot", "Item level on gear in the loot window." },
   { "row", "Average row", "The average item level of your equipped gear as a row in the stats panel. Hide or move it like any other stat." },
@@ -410,6 +506,8 @@ function ns.ILvlSetPos(p)
   for b in next, overlays do
     if b.__stILvl and b.__stILvl:IsShown() then Text(b) end
   end
+  for w, b in next, bagan.widgets do BaganText(w, b) end
+  BaganRefresh()
 end
 
 function ns.ILvlSet(place, v)
@@ -423,6 +521,15 @@ local function Soon(fn)
   if pending[fn] then return end
   pending[fn] = true
   C_Timer.After(0.1, function() pending[fn] = nil; fn() end)
+end
+
+-- one refresh of every place half a second after an item was missing its data; the items still
+-- missing then ask for the next one, each at most MAX_TRIES times
+local laterOn = false
+Later = function()
+  if laterOn then return end
+  laterOn = true
+  C_Timer.After(0.5, function() laterOn = false; RefreshAll() end)
 end
 
 local hookedInspect
@@ -470,7 +577,12 @@ ev:SetScript("OnEvent", function(self, event, arg)
     if LootFrame and LootFrame.ScrollBox and LootFrame.ScrollBox.Update then
       hooksecurefunc(LootFrame.ScrollBox, "Update", UpdateLoot)
     end
+    -- the newer container frames fill their buttons in UpdateItems, not ContainerFrame_Update
+    for i = 1, #list do
+      if list[i].UpdateItems then hooksecurefunc(list[i], "UpdateItems", UpdateBagFrame) end
+    end
     HookInspect()
+    pcall(HookBaganator) -- every addon is loaded at PLAYER_LOGIN
     UpdateCharacter()
   elseif event == "ADDON_LOADED" then
     if arg == "Blizzard_InspectUI" then HookInspect() end
@@ -478,7 +590,10 @@ ev:SetScript("OnEvent", function(self, event, arg)
     UpdateCharacter()
     RowText()
   elseif event == "GET_ITEM_INFO_RECEIVED" then
-    if waiting then Soon(RefreshAll) end
+    if arg and wantID[arg] then
+      wantID[arg] = nil
+      Soon(RefreshAll)
+    end
   elseif event == "BAG_UPDATE_DELAYED" then
     if On("bags") then UpdateBags() end
   elseif event == "INSPECT_READY" then

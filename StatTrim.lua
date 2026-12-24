@@ -115,14 +115,14 @@ local function Key(cat, stat) return stat and (cat .. "::" .. stat) or cat end
 ---------------------------------------------------------------------------
 -- Positions (legacy path): remember original, restack, restore
 ---------------------------------------------------------------------------
-local function Capture(c)
+local function Capture(c, label)
   local ct, cl, cr = Pub(container:GetTop()), Pub(container:GetLeft()), Pub(container:GetRight())
   local t, l, r = Pub(c:GetTop()), Pub(c:GetLeft()), Pub(c:GetRight())
   local h = Pub(c:GetHeight())
   if not (ct and cl and cr and t and l and r and h) then return false end
   local pts = {}
   for i = 1, c:GetNumPoints() do pts[i] = { c:GetPoint(i) } end
-  c.__stOrig = { pts = pts, off = ct - t, l = l - cl, r = r - cr, h = h }
+  c.__stOrig = { pts = pts, off = ct - t, l = l - cl, r = r - cr, h = h, label = label }
   return true
 end
 
@@ -173,8 +173,18 @@ end
 local Apply
 
 -- every checkbox (rows in edit mode, list window) ends here: hide or show a key, lay out again
+-- A stat is hidden when its own box says so; otherwise, after a role template, when the
+-- template does not list it (prof.show: visible names, lower case). false = shown on purpose.
+local function StatHidden(cat, label)
+  local v = prof.hidden[Key(cat, label)]
+  if v ~= nil then return v end
+  return prof.show ~= nil and not prof.show[label:lower()]
+end
+
 local function SetHidden(key, hidden)
-  prof.hidden[key] = hidden or nil
+  if hidden then prof.hidden[key] = true
+  elseif prof.show then prof.hidden[key] = false
+  else prof.hidden[key] = nil end
   Apply()
   if opt and opt:IsShown() then RefreshOptions() end
 end
@@ -283,7 +293,7 @@ local Relayout
 
 local function Active()
   if editMode then return true end
-  if next(prof.hidden) then return true end
+  if next(prof.hidden) or prof.show then return true end
   if prof.order.cats or next(prof.order.stats) then return true end
   return false
 end
@@ -646,7 +656,7 @@ local function PositionRows()
         local catOff = prof.hidden[it.cat]
         if it.stat then
           t.cb.key = Key(it.cat, it.label)
-          t.cb:SetChecked(not prof.hidden[t.cb.key])
+          t.cb:SetChecked(not StatHidden(it.cat, it.label))
           if catOff then t.cb:Disable() else t.cb:Enable() end
           t.name:Hide()
           t.up.kind, t.down.kind = "stat", "stat"
@@ -679,8 +689,13 @@ local function CollectRows(items, ...)
       c.__stSeen = true
       local isStat, label = RowInfo(c)
       if label then
-        if c.__stSet and not IsOurs(c) then c.__stSet = nil; c.__stOrig = nil end
-        if c.__stOrig or Capture(c) then
+        -- The saved place is the game's only while the row is ours and still shows the same stat.
+        -- A row we never placed (hidden from the start) is where the game put it: read it again,
+        -- the ScrollBox reuses rows for other stats (#27: stats landed in the wrong category).
+        if not (c.__stSet and IsOurs(c) and c.__stOrig and c.__stOrig.label == label) then
+          c.__stSet = nil; c.__stOrig = nil
+        end
+        if c.__stOrig or Capture(c, label) then
           -- Always read current height so ScrollBox recycling of row #1 never uses a stale height.
           local h = Pub(c:GetHeight()) or 0
           items[#items + 1] = { f = c, stat = isStat, label = label, off = c.__stOrig.off, h = h > 0 and h or c.__stOrig.h }
@@ -774,7 +789,7 @@ local function DoRelayout()
     local allOff = #g.stats > 0
     for p = 1, #g.stats do
       local it = g.stats[p]
-      it.hide = prof.hidden[it.cat] or prof.hidden[Key(it.cat, it.label)]
+      it.hide = prof.hidden[it.cat] or StatHidden(it.cat, it.label)
       if not it.hide then allOff = false end
     end
     g.header.hide = prof.hidden[g.cat] or prof.hidden[g.cat .. "##name"] or allOff
@@ -894,6 +909,7 @@ local charKey, profKey
 local function NewProfile(src)
   local p = { hidden = {}, order = { stats = {} } }
   if src and type(src.hidden) == "table" then p.hidden = CopyTable(src.hidden) end
+  if src and type(src.show) == "table" then p.show = CopyTable(src.show) end
   if src and type(src.order) == "table" then
     p.order = CopyTable(src.order)
     p.order.stats = p.order.stats or {}
@@ -957,7 +973,7 @@ local function CopyProfile(key)
   local src = accDB.profiles[key]
   if not src or src == prof then return end
   local p = NewProfile(src)
-  prof.hidden, prof.order = p.hidden, p.order
+  prof.hidden, prof.order, prof.show = p.hidden, p.order, p.show
   Apply()
   if opt and opt:IsShown() then RefreshOptions() end
 end
@@ -966,29 +982,23 @@ local function DeleteProfile(key)
   if key ~= profKey and key ~= charKey then accDB.profiles[key] = nil end
 end
 
--- Role templates (Ben's table from Forever's stats panel, #27): the stats a role does not need, by
--- their label. A template shows every other stat and category, but leaves the categories whose
--- name holds KEEP (Resistances) as the player set them. The order stays.
+-- Role templates (Ben, #27): the only stats a role keeps, by their visible name; every other stat
+-- is hidden, General and Resistances included, also rows seen later (a new power bar) and rows a
+-- class lacks. A category with no stat left loses its title too (see DoRelayout). A template
+-- only hides and shows: the order stays, and a box ticked afterwards wins over it.
 local TEMPLATES = {
-  { "TANK", "Tank", "Ranged", "Ranged Attack Power", "Spell Damage", "Spell Healing" },
-  { "HEALER", "Healer", "Main Hand", "Off Hand", "Ranged", "Attack Power", "Ranged Attack Power", "Spell Damage", "Dodge", "Parry" },
-  { "MELEE", "Melee", "Ranged", "Ranged Attack Power", "Spell Damage", "Spell Healing", "Intellect", "Spirit" },
-  { "CASTER", "Caster", "Main Hand", "Off Hand", "Ranged", "Attack Power", "Ranged Attack Power", "Spell Healing", "Dodge", "Parry" },
-  { "HUNTER", "Hunter", "Main Hand", "Off Hand", "Attack Power", "Spell Damage", "Spell Healing" },
+  { "TANK", "Tank", "Stamina", "Armor", "Defense", "Dodge", "Parry", "Hit Chance" },
+  { "MELEE", "Melee", "Strength", "Agility", "Attack Power", "Hit Chance", "Critical Strike", "Haste" },
+  { "HUNTER", "Hunter", "Agility", "Ranged Attack Power", "Hit Chance", "Critical Strike", "Haste" },
+  { "CASTER", "Caster", "Intellect", "Spell Damage", "Hit Chance", "Critical Strike", "Haste" },
+  { "HEALER", "Healer", "Intellect", "Spirit", "Spell Healing", "Critical Strike", "Haste" },
 }
-local KEEP = "resist"
 
 local function ApplyTemplate(t)
-  local off = {}
-  for i = 3, #t do off[t[i]:lower()] = true end
-  for _, cat in ipairs(db.known.cats) do
-    if not cat:lower():find(KEEP, 1, true) then
-      prof.hidden[cat], prof.hidden[cat .. "##name"] = nil, nil
-      for _, stat in ipairs(db.known.stats[cat] or EMPTY) do
-        prof.hidden[Key(cat, stat)] = off[stat:lower()] or nil
-      end
-    end
-  end
+  local show = {}
+  for i = 3, #t do show[t[i]:lower()] = true end
+  wipe(prof.hidden)
+  prof.show = show
   Apply()
   if opt and opt:IsShown() then RefreshOptions() end
 end
@@ -1066,7 +1076,7 @@ local function GetFold(i)
 end
 
 function RefreshOptions()
-  opt.profText:SetText("Profile: |cffffffff" .. profKey .. "|r")
+  opt.profText:SetText("|cffffffff" .. profKey .. "|r")
   opt.empty:SetShown(#db.known.cats == 0)
   local i, y = 0, 2
   local open = accDB.openCats or EMPTY
@@ -1089,7 +1099,7 @@ function RefreshOptions()
       local scb = GetCheck(i)
       PlaceCheck(scb, 40, y, false)
       scb.key = Key(cat, stat)
-      scb:SetChecked(not prof.hidden[scb.key])
+      scb:SetChecked(not StatHidden(cat, stat))
       scb.label:SetText(stat)
       -- a hidden category hides its stats too: their boxes are greyed out
       if catHidden then scb:Disable(); scb:SetAlpha(0.4) else scb:Enable(); scb:SetAlpha(1) end
@@ -1104,6 +1114,7 @@ end
 
 local function ResetHidden()
   wipe(prof.hidden)
+  prof.show = nil
   Apply()
   if opt and opt:IsShown() then RefreshOptions() end
 end
@@ -1142,8 +1153,13 @@ local function BuildOptions()
   sf:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -18, 0)
 
   -- Profiles: the active one, role templates, copy and remove, one per spec
-  local sec = opt:Section("profiles", "Profiles", 120, false, "layers")
-  opt.profText = sec:Text(16, -8, "", OPT_W - 32)
+  -- Labels above the controls, nothing side by side that could meet: the name of the active
+  -- profile has two lines, and the profile lists (which grow to the longest name) a row each.
+  local sec = opt:Section("profiles", "Profiles", 200, false, "layers")
+  sec:Text(16, -8, "Active profile")
+  opt.profText = sec:Text(16, -22, "", OPT_W - 32)
+  opt.profText:SetWordWrap(true)
+  opt.profText:SetMaxLines(2)
   local function Ask(text, args, accept, fn)
     UI:Confirm(opt.T, { title = "StatTrim", text = text, args = args, accept = accept, onAccept = fn })
   end
@@ -1164,22 +1180,21 @@ local function BuildOptions()
   local function OtherProfiles() return Profiles(false) end
   local function RemovableProfiles() return Profiles(true) end
   local function None() return nil end
-  sec:Dropdown(16, -28, "Template", 130, TemplateItems, None, function(v)
-    if #db.known.cats == 0 then Say("Open the character window once, so StatTrim knows the categories.") return end
+  sec:Dropdown(16, -54, "Template", 130, TemplateItems, None, function(v)
     for _, t in ipairs(TEMPLATES) do
       if t[1] == v then
-        Ask("Apply the %s template to %s? It hides the stats that role does not need and shows the others. Resistances and the order stay as they are.",
-          { t[2], profKey }, "Apply", function() ApplyTemplate(t) end)
+        Ask("Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays.",
+          { t[2], profKey, table.concat(t, ", ", 3) }, "Apply", function() ApplyTemplate(t) end)
       end
     end
-  end, "Hides the stats a role does not need in the active profile; resistances stay as you set them. You can change it afterwards.", "Choose a role")
-  sec:Dropdown(176, -28, "Copy from", 148, OtherProfiles, None, function(v)
+  end, "Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards.", "Choose a role")
+  sec:Check(176, -70, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
+    function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
+  sec:Dropdown(16, -100, "Copy from", 148, OtherProfiles, None, function(v)
     Ask("Copy the hidden stats and the order of %s into %s? This replaces the setup of %s.",
       { v, profKey, profKey }, "Copy", function() CopyProfile(v) end)
   end, "Replaces the active profile with a copy of another character's or spec's profile.", "Choose a profile")
-  sec:Check(16, -93, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
-    function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
-  sec:Dropdown(176, -72, "Remove a profile", 148, RemovableProfiles, None, function(v)
+  sec:Dropdown(16, -146, "Remove a profile", 148, RemovableProfiles, None, function(v)
     Ask("Remove the profile %s? This cannot be undone.", { v }, "Remove", function() DeleteProfile(v) end)
   end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
 

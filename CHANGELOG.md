@@ -12,7 +12,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.
 - Short command /st opens the addon (next to the long one).
 - /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
-- Role templates hide single stats by name, from the stats panel of Forever (it has no Spell, Melee or Ranged category): for example Tank hides Ranged, Ranged Attack Power, Spell Damage and Spell Healing. Resistances stay as you set them.
+- Role templates show only the few stats a role needs, by their name in the stats panel, and hide everything else, General and Resistances included: Tank shows Stamina, Armor, Defense, Dodge, Parry and Hit Chance; Melee Strength, Agility, Attack Power, Hit Chance, Critical Strike and Haste; Hunter Agility, Ranged Attack Power, Hit Chance, Critical Strike and Haste; Caster Intellect, Spell Damage, Hit Chance, Critical Strike and Haste; Healer Intellect, Spirit, Spell Healing, Critical Strike and Haste. A category with nothing left loses its title too. The order stays.
 
 ### Look
 
@@ -35,7 +35,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - Shared toolkit updated to BencepoUI 30 (a confirm dialog in the popup look, for ProfCD's questions later; Edit Mode panels can be redrawn by the addon); no visible change here.
 - Code check: a stale global (`UISpecialFrames`) left the LuaLS settings, and CLAUDE.md states the taint rules; no visible change.
 - Simpler code in StatTrim itself: one helper for the checkboxes on the rows, one for hiding or showing a stat, fewer small wrappers; no visible change.
-- List window: Profiles and Appearance (style, minimap button, window look) are sections under the list that you open and close, closed at first. The profile controls are now visible.
+- List window: Profiles and Appearance (style, minimap button, window look) are sections under the list that you open and close, closed at first. In Profiles each label sits above its control and nothing overlaps; the active profile's name has its own two lines.
 
 ### Fixes
 
@@ -43,8 +43,9 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - Window with a bright background colour (silver grey and the like): the crest header now shows its dark gradient again (BencepoUI 27; it lay under the window's background).
 - Fix: no Lua error in edit mode when the game hides a stat label's position as a secret value; that label then stays in place instead of moving right of its checkbox.
 - Gear icon: its tooltip switches between "show/hide and reorder stats" and "finish editing" right after the click, not only when the mouse comes back.
-
 - Edit mode: a category title such as "Primary Attributes" is no longer covered by its checkboxes, and a title or stat name too long for its room gets a smaller font instead of being cut.
+- Fix: with some stats hidden, a stat could land in the wrong category (Intellect under General, Strength under Weapons) after the game refreshed the panel. If your list window still shows such a mix, click "Rescan list" once.
+
 ## 1.3.1
 
 - Code cleanup, no change in behaviour. The minimap setting now lives only in LibDBIcon's own `minimap.hide` (migrated automatically).

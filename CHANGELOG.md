@@ -6,6 +6,13 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 
 ### New
 
+- Settings window with a compact header (logo next to the name, Report a bug and What's new as round buttons); the sections still open and close and remember it. New section "Share settings" (BencepoUI 33).
+- New characters: on the first login of a character without its own profile, StatTrim offers to copy the profiles (one per spec too) of another character of the same class, with a preview. Skip asks never again for that character; "Not for new characters" turns it off (switch under Share settings).
+- Report a bug (round bug button in the settings header): a window with the link for a new issue and a report to copy: version, game client, language, the errors this addon caught (with how often) and its last steps. "Clear errors" empties the list.
+- When this addon causes a Lua error, a small message says so once per error and session (never in combat); a click opens the report.
+- What's new: after an update, once per version, a window lists the changes of that version. Switch "Show after an update" in it; the round sparkle button in the settings header opens it any time.
+- Share settings: Export gives your settings as one line of text, Import takes such a line and shows each change ("setting: now -> new") before anything is applied. Window positions, histories and records are not part of it.
+- Shared toolkit updated to BencepoUI 33.
 - Profiles: your hidden stats and order are a profile, saved for all characters. The list window shows the active one and can copy another character's profile, apply a role template (Tank, Healer, Melee, Caster, Hunter) or remove old profiles. "One profile per spec" gives each talent tree its own profile and switches with your main tree. Your current setup becomes your character's profile.
 - Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look.
 - Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload.

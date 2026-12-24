@@ -15,7 +15,7 @@ ns.WhatsNew = {
 	{ 1, "When this addon causes a Lua error, a small message says so once per error and session (never in combat); a click opens the report." },
 	{ 1, "What's new: after an update, once per version, a window lists the changes of that version. Switch \"Show after an update\" in it; the round sparkle button in the settings header opens it any time." },
 	{ 1, "Share settings: Export gives your settings as one line of text, Import takes such a line and shows each change (\"setting: now -> new\") before anything is applied. Window positions, histories and records are not part of it." },
-	{ 1, "Shared toolkit updated to BencepoUI 33." },
+	{ 1, "Shared toolkit updated to BencepoUI 34." },
 	{ 1, "Profiles: your hidden stats and order are a profile, saved for all characters. The list window shows the active one and can copy another character's profile, apply a role template (Tank, Healer, Melee, Caster, Hunter) or remove old profiles. \"One profile per spec\" gives each talent tree its own profile and switches with your main tree. Your current setup becomes your character's profile." },
 	{ 1, "Appearance > window look: opacity and background colour of the addon's windows (apply at once; the settings window keeps its own colours and stays solid), the background can be switched off entirely, and an accent colour of your own (applies after a reload), with Reset look." },
 	{ 1, "Colours of the Bencepo logo family (warm black, StatTrim green). Style in the list window: Logo, Slate (the old blue grey) or Graphite; applies after a reload." },
@@ -52,4 +52,4 @@ ns.WhatsNew = {
 	{ 1, "Edit mode: a category title such as \"Primary Attributes\" is no longer covered by its checkboxes, and a title or stat name too long for its room gets a smaller font instead of being cut." },
 	{ 1, "Fix: with some stats hidden, a stat could land in the wrong category (Intellect under General, Strength under Weapons) after the game refreshed the panel. If your list window still shows such a mix, click \"Rescan list\" once." },
 }
-ns.WhatsNewSum = "7f1cd1a0"
+ns.WhatsNewSum = "9874d1a1"

@@ -6,6 +6,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 
 ### New
 
+- Item levels: a number placed in the middle of the icon moves down while the item's cooldown counts down, so it never covers the cooldown time.
 - Item levels in Baganator: with the Bags switch on, Baganator's bags and bank show the item level too, at the point chosen under Position on the icon (Baganator corner widget "StatTrim: item level").
 - Item levels show right away: gear whose data the game had not loaded yet gets its number as soon as the data arrives, in the game's bags and in Baganator, instead of after the next bag update.
 - Item levels: choose where the number sits on the icon (top, centre, bottom; left, middle, right) in the Item levels section.

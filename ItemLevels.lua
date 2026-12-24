@@ -108,7 +108,31 @@ function ns.ILvlPos()
   return ns.ILVL_OFFSETS[p or ""] and p or "BOTTOMRIGHT"
 end
 
-local function Text(button)
+-- The button's cooldown frame, if it has one (bags, character slots, other addons' item buttons).
+local function CooldownOf(button)
+  local cd = button.Cooldown or button.cooldown
+  if not cd and button.GetName then
+    local name = button:GetName()
+    cd = name and _G[name .. "Cooldown"]
+  end
+  if type(cd) == "table" and cd.IsShown then return cd end
+end
+
+-- While a cooldown counts down (its numbers sit in the middle), a number placed in the middle row
+-- moves to the bottom row of its column, so the two never overlap (Ben, Dec 2026).
+local MIDDLE = { LEFT = "BOTTOMLEFT", CENTER = "BOTTOM", RIGHT = "BOTTOMRIGHT" }
+local Text
+local function WatchCooldown(button)
+  local cd = CooldownOf(button)
+  if not cd or button.__stCdHooked then return cd end
+  button.__stCdHooked = true
+  local function moved() if button.__stILvl and button.__stILvl:IsShown() then Text(button) end end
+  cd:HookScript("OnShow", moved)
+  cd:HookScript("OnHide", moved)
+  return cd
+end
+
+function Text(button)
   local fs = button.__stILvl
   if not fs then
     fs = button:CreateFontString(nil, "OVERLAY")
@@ -118,6 +142,8 @@ local function Text(button)
     button.__stILvl = fs
   end
   local pos = ns.ILvlPos()
+  local cd = WatchCooldown(button)
+  if MIDDLE[pos] and cd and cd:IsShown() then pos = MIDDLE[pos] end
   if fs.__stPos ~= pos then
     fs.__stPos = pos
     local off = ns.ILVL_OFFSETS[pos]
@@ -227,9 +253,18 @@ local function NearestCorner(pos)
   return v .. "_" .. h
 end
 
-local function BaganText(widget, button)
+local BaganText
+function BaganText(widget, button)
   local fs = widget.text
   local pos = ns.ILvlPos()
+  local cd = CooldownOf(button)
+  if cd and not button.__stCdHooked then
+    button.__stCdHooked = true
+    local function moved() BaganText(widget, button) end
+    cd:HookScript("OnShow", moved)
+    cd:HookScript("OnHide", moved)
+  end
+  if MIDDLE[pos] and cd and cd:IsShown() then pos = MIDDLE[pos] end
   if fs.__stPos ~= pos then
     fs.__stPos = pos
     local off = ns.ILVL_OFFSETS[pos]

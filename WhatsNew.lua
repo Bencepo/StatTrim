@@ -4,6 +4,7 @@ local _, ns = ...
 ns.WhatsNew = {
 	{ "p", "StatTrim 2.0: a new look for the list window with foldable categories, a window look of your own, short commands, and fixes for taint, hidden (secret) label positions and the gear icon tooltip." },
 	{ "h", "New" },
+	{ 1, "Item levels: a number placed in the middle of the icon moves down while the item's cooldown counts down, so it never covers the cooldown time." },
 	{ 1, "Item levels in Baganator: with the Bags switch on, Baganator's bags and bank show the item level too, at the point chosen under Position on the icon (Baganator corner widget \"StatTrim: item level\")." },
 	{ 1, "Item levels show right away: gear whose data the game had not loaded yet gets its number as soon as the data arrives, in the game's bags and in Baganator, instead of after the next bag update." },
 	{ 1, "Item levels: choose where the number sits on the icon (top, centre, bottom; left, middle, right) in the Item levels section." },
@@ -51,4 +52,4 @@ ns.WhatsNew = {
 	{ 1, "Edit mode: a category title such as \"Primary Attributes\" is no longer covered by its checkboxes, and a title or stat name too long for its room gets a smaller font instead of being cut." },
 	{ 1, "Fix: with some stats hidden, a stat could land in the wrong category (Intellect under General, Strength under Weapons) after the game refreshed the panel. If your list window still shows such a mix, click \"Rescan list\" once." },
 }
-ns.WhatsNewSum = "31af9dde"
+ns.WhatsNewSum = "7f1cd1a0"

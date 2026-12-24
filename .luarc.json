@@ -11,6 +11,8 @@
   "diagnostics.globals": [
     "CharacterFrame",
     "GameTooltip_Hide",
+    "GetNumTalentTabs",
+    "GetTalentTabInfo",
     "SlashCmdList",
     "issecretvalue"
   ]

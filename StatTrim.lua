@@ -4,7 +4,7 @@
 
 local ADDON, ns = ...
 local ipairs, next, type, tostring, select, unpack, pcall, wipe = ipairs, next, type, tostring, select, unpack, pcall, wipe
-local abs, max, min = math.abs, math.max, math.min
+local abs, max, min, floor = math.abs, math.max, math.min, math.floor
 local tsort, tinsert, tremove = table.sort, tinsert, tremove
 local format = string.format
 local function Say(...) print("|cff66ccffStatTrim|r", ...) end
@@ -295,6 +295,8 @@ local function Active()
   if editMode then return true end
   if next(prof.hidden) or prof.show then return true end
   if prof.order.cats or next(prof.order.stats) then return true end
+  -- the item level row (#33) needs StatTrim's layout to sit among the game's rows
+  if ns.ILvlRowOn and ns.ILvlRowOn() then return true end
   return false
 end
 
@@ -630,6 +632,7 @@ local function RestoreAll()
   touched = false
   wipe(lastFinal)
   if container then RestoreChildren(container:GetChildren()) end
+  if ns.ILvlHideRow then ns.ILvlHideRow() end
   RestoreSB()
 end
 
@@ -685,7 +688,7 @@ end
 local function CollectRows(items, ...)
   for i = 1, select("#", ...) do
     local c = select(i, ...)
-    if not c:IsForbidden() and c:IsShown() then
+    if not c:IsForbidden() and c:IsShown() and not c.__stILvl then
       c.__stSeen = true
       local isStat, label = RowInfo(c)
       if label then
@@ -727,6 +730,7 @@ local function DoRelayout()
     if not it.stat then cat = it.label end
     it.cat = cat
   end
+  if ns.ILvlInject then ns.ILvlInject(items, container) end
   if Remember(items) and opt and opt:IsShown() then RefreshOptions() end
 
   -- Blocks per category
@@ -830,7 +834,7 @@ end
 local function StaleChildren(...)
   for i = 1, select("#", ...) do
     local c = select(i, ...)
-    if not c:IsForbidden() and c:IsShown() then
+    if not c:IsForbidden() and c:IsShown() and not c.__stILvl then
       if not c.__stSeen then return true end
       if c.__stSet and not IsOurs(c) then return true end
     end
@@ -1201,6 +1205,14 @@ local function BuildOptions()
     Ask("Remove the profile %s? This cannot be undone.", { v }, "Remove", function() DeleteProfile(v) end)
   end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
 
+  -- Item levels (#33): one switch per place
+  sec = opt:Section("itemlevels", "Item levels", 96, false, "bag")
+  for i, p in ipairs(ns.ILvlPlaces) do
+    local key = p[1]
+    sec:Check(i % 2 == 1 and 16 or 176, -8 - floor((i - 1) / 2) * 26, p[2], p[3],
+      function() return ns.ILvlGet(key) end, function(v) ns.ILvlSet(key, v) end)
+  end
+
   -- Appearance: style, minimap button, window look
   sec = opt:Section("style", "Appearance", 170, false, "palette")
   local function CurrentStyle() return accDB.style or "logo" end
@@ -1455,3 +1467,5 @@ SlashCmdList.STATTRIM = function(msg)
     end
   end
 end
+
+ns.Apply = function() Apply() end

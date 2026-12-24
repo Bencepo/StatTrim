@@ -73,6 +73,22 @@ end
 ---------------------------------------------------------------------------
 -- The number on a button
 ---------------------------------------------------------------------------
+-- Where the number sits on the icon (Ben, Dec 2026): one of nine points, a little inside the edge.
+ns.ILVL_OFFSETS = {
+  TOPLEFT = { 2, -2 }, TOP = { 0, -2 }, TOPRIGHT = { -1, -2 },
+  LEFT = { 2, 0 }, CENTER = { 0, 0 }, RIGHT = { -1, 0 },
+  BOTTOMLEFT = { 2, 2 }, BOTTOM = { 0, 2 }, BOTTOMRIGHT = { -1, 2 },
+}
+ns.ILVL_POSITIONS = {
+  { "TOPLEFT", "Top left" }, { "TOP", "Top" }, { "TOPRIGHT", "Top right" },
+  { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" },
+  { "BOTTOMLEFT", "Bottom left" }, { "BOTTOM", "Bottom" }, { "BOTTOMRIGHT", "Bottom right" },
+}
+function ns.ILvlPos()
+  local p = cfg and cfg.pos
+  return ns.ILVL_OFFSETS[p or ""] and p or "BOTTOMRIGHT"
+end
+
 local function Text(button)
   local fs = button.__stILvl
   if not fs then
@@ -80,9 +96,15 @@ local function Text(button)
     fs:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     fs:SetShadowOffset(1, -1)
     fs:SetShadowColor(0, 0, 0, 1)
-    fs:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 2)
-    fs:SetJustifyH("RIGHT")
     button.__stILvl = fs
+  end
+  local pos = ns.ILvlPos()
+  if fs.__stPos ~= pos then
+    fs.__stPos = pos
+    local off = ns.ILVL_OFFSETS[pos]
+    fs:ClearAllPoints()
+    fs:SetPoint(pos, button, pos, off[1], off[2])
+    fs:SetJustifyH(pos:find("LEFT") and "LEFT" or pos:find("RIGHT") and "RIGHT" or "CENTER")
   end
   return fs
 end
@@ -382,6 +404,13 @@ ns.ILvlPlaces = {
 }
 
 function ns.ILvlGet(place) return On(place) end
+
+function ns.ILvlSetPos(p)
+  cfg.pos = p
+  for b in next, overlays do
+    if b.__stILvl and b.__stILvl:IsShown() then Text(b) end
+  end
+end
 
 function ns.ILvlSet(place, v)
   cfg[place] = v and true or false

@@ -4,6 +4,7 @@ local _, ns = ...
 ns.WhatsNew = {
 	{ "p", "StatTrim 2.0: a new look for the list window with foldable categories, a window look of your own, short commands, and fixes for taint, hidden (secret) label positions and the gear icon tooltip." },
 	{ "h", "New" },
+	{ 1, "Item levels: choose where the number sits on the icon (top, centre, bottom; left, middle, right) in the Item levels section." },
 	{ 1, "Item levels (#33, replaces Simple Item Level): every equipped slot in the character window shows its item level in the bottom right corner, in the colour of the item's quality and outlined so it reads on any icon. The average item level of your equipped gear is a new stat row in General; hide it or move it like any other stat. New section \"Item levels\" in the list window with a switch per place: Character window (on), Inspect window, Bags, Merchant and Loot (off at first), and the Average row. Items without an item level (trade goods, bags, shirts, tabards) show nothing." },
 	{ 1, "Settings window with a compact header (logo next to the name, Report a bug and What's new as round buttons); the sections still open and close and remember it. New section \"Share settings\" (BencepoUI 33)." },
 	{ 1, "New characters: on the first login of a character without its own profile, StatTrim offers to copy the profiles (one per spec too) of another character of the same class, with a preview. Skip asks never again for that character; \"Not for new characters\" turns it off (switch under Share settings)." },
@@ -48,4 +49,4 @@ ns.WhatsNew = {
 	{ 1, "Edit mode: a category title such as \"Primary Attributes\" is no longer covered by its checkboxes, and a title or stat name too long for its room gets a smaller font instead of being cut." },
 	{ 1, "Fix: with some stats hidden, a stat could land in the wrong category (Intellect under General, Strength under Weapons) after the game refreshed the panel. If your list window still shows such a mix, click \"Rescan list\" once." },
 }
-ns.WhatsNewSum = "a60fe671"
+ns.WhatsNewSum = "630a12cd"

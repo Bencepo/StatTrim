@@ -1206,12 +1206,14 @@ local function BuildOptions()
   end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
 
   -- Item levels (#33): one switch per place
-  sec = opt:Section("itemlevels", "Item levels", 96, false, "bag")
+  sec = opt:Section("itemlevels", "Item levels", 150, false, "bag")
   for i, p in ipairs(ns.ILvlPlaces) do
     local key = p[1]
     sec:Check(i % 2 == 1 and 16 or 176, -8 - floor((i - 1) / 2) * 26, p[2], p[3],
       function() return ns.ILvlGet(key) end, function(v) ns.ILvlSet(key, v) end)
   end
+  sec:Dropdown(16, -94, "Position on the icon", 148, ns.ILVL_POSITIONS, ns.ILvlPos, ns.ILvlSetPos,
+    "Where the item level number sits on each item icon.")
 
   -- Appearance: style, minimap button, window look
   sec = opt:Section("style", "Appearance", 170, false, "palette")

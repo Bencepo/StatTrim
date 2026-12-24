@@ -431,6 +431,10 @@ end
 -- Edit mode text layout: shift the label right of the checkbox, hide the value
 -- so the arrows don't cover it. Restored when edit mode ends.
 local LABEL_SHIFT = 14
+-- A category title sits between the show checkbox (left) and the name checkbox and arrows (right).
+local HEAD_LEFT, HEAD_RIGHT = 14, 58
+-- right edge of a stat label in edit mode: left of the arrows
+local STAT_RIGHT = 38
 
 -- points: also put a shifted label back (false when Blizzard already reset it)
 local function RestoreTextRegions(points, ...)
@@ -442,7 +446,8 @@ local function RestoreTextRegions(points, ...)
         for _, p in ipairs(r.__stPts) do r:SetPoint(unpack(p, 1, 5)) end
       end
       if r.__stAlpha then r:SetAlpha(r.__stAlpha) end
-      r.__stEdit, r.__stPts, r.__stAlpha = nil, nil, nil
+      if r.__stFont then r:SetFont(unpack(r.__stFont, 1, 3)) end
+      r.__stEdit, r.__stPts, r.__stX, r.__stAlpha, r.__stFont = nil, nil, nil, nil, nil
     end
   end
 end
@@ -453,16 +458,15 @@ local function RestoreText(c)
   RestoreTextRegions(true, c:GetRegions())
 end
 
--- false if Blizzard reset the shifted label's points or a faded text's alpha
+-- false if Blizzard reset a moved label's points or a faded text's alpha
 local function TextIntactRegions(...)
   for i = 1, select("#", ...) do
     local r = select(i, ...)
     if r.__stEdit and r:GetObjectType() == "FontString" then
-      if r.__stPts then
-        local p = r.__stPts[1]
+      if r.__stX then
         local _, _, _, x = r:GetPoint(1)
         x = Pub(x)
-        if not (p and x) or abs(x - ((p[4] or 0) + LABEL_SHIFT)) > 0.01 then return false end
+        if not x or abs(x - r.__stX) > 0.01 then return false end
       elseif r.__stAlpha and (Pub(r:GetAlpha()) or 0) > 0 then
         return false
       end
@@ -487,16 +491,45 @@ local function CollectVisibleFS(...)
   return label
 end
 
+-- Texts are never cut: one wider than its room in edit mode gets a smaller font size (kept
+-- colour and outline), put back with the rest when edit mode ends.
+local function FitText(r, room)
+  local w = Pub(r.GetUnboundedStringWidth and r:GetUnboundedStringWidth() or r:GetStringWidth())
+  if not (room and w) or room <= 0 or w <= room then return end
+  local font, size, flags = r:GetFont()
+  size = Pub(size)
+  if not (font and size) then return end
+  r.__stEdit = true
+  r.__stFont = r.__stFont or { font, size, flags }
+  r:SetFont(font, max(8, math.floor(size * room / w)), flags)
+end
+
+-- A category title between the checkboxes: own points, smaller if it does not fit.
+local function EditHead(c, r)
+  local pts = {}
+  for j = 1, r:GetNumPoints() do pts[j] = { r:GetPoint(j) } end
+  r.__stEdit, r.__stPts, r.__stX = true, pts, HEAD_LEFT
+  r:ClearAllPoints()
+  r:SetPoint("LEFT", c, "LEFT", HEAD_LEFT, 0)
+  r:SetPoint("RIGHT", c, "RIGHT", -HEAD_RIGHT, 0)
+  local w = Pub(c:GetWidth())
+  FitText(r, w and (w - HEAD_LEFT - HEAD_RIGHT))
+end
+
 local function EditText(c, isStat)
-  if c.__stTextEdited == "stat" and not TextIntactRegions(c:GetRegions()) then
+  if c.__stTextEdited and not TextIntactRegions(c:GetRegions()) then
     -- Blizzard put the label back itself: drop the stale state, keep its points
     RestoreTextRegions(false, c:GetRegions())
     c.__stTextEdited = nil
   end
   if c.__stTextEdited == (isStat and "stat" or "head") then return end
   RestoreText(c)
-  if not isStat then c.__stTextEdited = "head"; return end
   local label = CollectVisibleFS(c:GetRegions())
+  if not isStat then
+    if label then EditHead(c, label) end
+    c.__stTextEdited = "head"
+    return
+  end
   for i = 1, #editFS do
     local r = editFS[i]
     if r == label then
@@ -508,12 +541,15 @@ local function EditText(c, isStat)
       end
       -- a hidden (secret) offset cannot be added to: the label then stays where it is
       if not secret then
+        local left, right = Pub(r:GetLeft()), Pub(c:GetRight())
         r.__stEdit = true
         r.__stPts = pts
+        r.__stX = (pts[1] and pts[1][4] or 0) + LABEL_SHIFT
         r:ClearAllPoints()
         for _, p in ipairs(pts) do
           r:SetPoint(p[1], p[2], p[3], (p[4] or 0) + LABEL_SHIFT, p[5] or 0)
         end
+        if left and right then FitText(r, right - STAT_RIGHT - (left + LABEL_SHIFT)) end
       end
     else
       r.__stEdit = true
@@ -930,35 +966,26 @@ local function DeleteProfile(key)
   if key ~= profKey and key ~= charKey then accDB.profiles[key] = nil end
 end
 
--- Role templates: a template hides the categories whose name holds one of its words and the
--- listed stats of a category (by its word), and shows everything else. The order stays.
+-- Role templates (Ben's table from Forever's stats panel, #27): the stats a role does not need, by
+-- their label. A template shows every other stat and category, but leaves the categories whose
+-- name holds KEEP (Resistances) as the player set them. The order stays.
 local TEMPLATES = {
-  { "TANK", "Tank", cats = { "spell", "ranged" } },
-  { "HEALER", "Healer", cats = { "melee", "ranged" }, stats = { spell = { "hit" } } },
-  { "MELEE", "Melee", cats = { "spell", "ranged" } },
-  { "CASTER", "Caster", cats = { "melee", "ranged" }, stats = { spell = { "bonus healing" } } },
-  { "HUNTER", "Hunter", cats = { "spell", "melee" } },
+  { "TANK", "Tank", "Ranged", "Ranged Attack Power", "Spell Damage", "Spell Healing" },
+  { "HEALER", "Healer", "Main Hand", "Off Hand", "Ranged", "Attack Power", "Ranged Attack Power", "Spell Damage", "Dodge", "Parry" },
+  { "MELEE", "Melee", "Ranged", "Ranged Attack Power", "Spell Damage", "Spell Healing", "Intellect", "Spirit" },
+  { "CASTER", "Caster", "Main Hand", "Off Hand", "Ranged", "Attack Power", "Ranged Attack Power", "Spell Healing", "Dodge", "Parry" },
+  { "HUNTER", "Hunter", "Main Hand", "Off Hand", "Attack Power", "Spell Damage", "Spell Healing" },
 }
-
-local function HasWord(text, words)
-  text = text:lower()
-  for _, w in ipairs(words) do
-    if text:find(w, 1, true) then return true end
-  end
-  return false
-end
+local KEEP = "resist"
 
 local function ApplyTemplate(t)
-  wipe(prof.hidden)
+  local off = {}
+  for i = 3, #t do off[t[i]:lower()] = true end
   for _, cat in ipairs(db.known.cats) do
-    if HasWord(cat, t.cats) then prof.hidden[cat] = true end
-    for word, stats in next, t.stats or EMPTY do
-      if cat:lower():find(word, 1, true) then
-        for _, stat in ipairs(db.known.stats[cat] or EMPTY) do
-          for _, want in ipairs(stats) do
-            if stat:lower() == want then prof.hidden[Key(cat, stat)] = true end
-          end
-        end
+    if not cat:lower():find(KEEP, 1, true) then
+      prof.hidden[cat], prof.hidden[cat .. "##name"] = nil, nil
+      for _, stat in ipairs(db.known.stats[cat] or EMPTY) do
+        prof.hidden[Key(cat, stat)] = off[stat:lower()] or nil
       end
     end
   end
@@ -972,7 +999,8 @@ end
 ---------------------------------------------------------------------------
 local BUG_URL = "https://github.com/Bencepo/StatTrim/issues/new/choose"
 local ACCENT = { 0.118, 0.788, 0.235, 1 } -- the green of the logo
-local OPT_W, OPT_H = 340, 720
+local OPT_W, OPT_H = 340, 640
+local LIST_H = 300 -- height of the scrolling list of categories and stats
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CHECK_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 
@@ -1099,27 +1127,23 @@ local function BuildOptions()
     name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
     width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
   })
-  -- under the crest: the list tools as tiles, then minimap and style, then the list
-  local ct = opt.contentTop
-  opt:Tiles(16, ct, OPT_W - 32, 3, {
+  -- under the crest: the list tools as tiles and the list, then Profiles and Appearance as
+  -- sections (closed at first, like in the other Bencepo addons)
+  local top = opt:Banner(58 + LIST_H)
+  top:Tiles(4, 0, OPT_W - 32, 3, {
     { "eye", "Show all", ResetHidden, "Every category and stat visible again." },
     { "refresh", "Rescan list", function()
       db.known = { cats = {}, stats = {} }; wipe(knownSets); container = nil; Apply(); RefreshOptions()
     end, "Forgets the list and reads the stats panel again, e.g. after the game added a stat." },
     { "list", "Default order", ResetOrder, "Puts categories and stats back in the game's own order. What is hidden stays hidden." },
   }, 50)
-  local function CurrentStyle() return accDB.style or "logo" end
-  opt:Dropdown(176, ct - 58, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
-    if v == CurrentStyle() then return end
-    accDB.style = v
-    UI:AskReload()
-  end, "Colours of StatTrim's window. Applies after reloading the interface.")
-  opt:Check(16, ct - 78, "Minimap button", "Show the StatTrim button at the minimap.",
-    function() return not accDB.minimap.hide end, SetMinimapShown)
-  opt:WindowLook(UI:Look(accDB), ct - 108)
-  -- profiles: the active one, role templates, copy and remove, one per spec
-  local py = ct - 216
-  opt.profText = opt:Text(16, py, "", OPT_W - 32)
+  local sf = CreateFrame("ScrollFrame", nil, top, "UIPanelScrollFrameTemplate")
+  sf:SetPoint("TOPLEFT", 4, -58)
+  sf:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -18, 0)
+
+  -- Profiles: the active one, role templates, copy and remove, one per spec
+  local sec = opt:Section("profiles", "Profiles", 120, false, "layers")
+  opt.profText = sec:Text(16, -8, "", OPT_W - 32)
   local function Ask(text, args, accept, fn)
     UI:Confirm(opt.T, { title = "StatTrim", text = text, args = args, accept = accept, onAccept = fn })
   end
@@ -1140,27 +1164,37 @@ local function BuildOptions()
   local function OtherProfiles() return Profiles(false) end
   local function RemovableProfiles() return Profiles(true) end
   local function None() return nil end
-  opt:Dropdown(16, py - 20, "Template", 130, TemplateItems, None, function(v)
+  sec:Dropdown(16, -28, "Template", 130, TemplateItems, None, function(v)
     if #db.known.cats == 0 then Say("Open the character window once, so StatTrim knows the categories.") return end
     for _, t in ipairs(TEMPLATES) do
       if t[1] == v then
-        Ask("Apply the %s template to %s? It hides what that role does not need and shows everything else. The order stays.",
+        Ask("Apply the %s template to %s? It hides the stats that role does not need and shows the others. Resistances and the order stay as they are.",
           { t[2], profKey }, "Apply", function() ApplyTemplate(t) end)
       end
     end
-  end, "Hides the categories and stats a role does not need, in the active profile. You can change it afterwards.", "Choose a role")
-  opt:Dropdown(176, py - 20, "Copy from", 148, OtherProfiles, None, function(v)
+  end, "Hides the stats a role does not need in the active profile; resistances stay as you set them. You can change it afterwards.", "Choose a role")
+  sec:Dropdown(176, -28, "Copy from", 148, OtherProfiles, None, function(v)
     Ask("Copy the hidden stats and the order of %s into %s? This replaces the setup of %s.",
       { v, profKey, profKey }, "Copy", function() CopyProfile(v) end)
   end, "Replaces the active profile with a copy of another character's or spec's profile.", "Choose a profile")
-  opt:Check(16, py - 85, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
+  sec:Check(16, -93, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
     function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
-  opt:Dropdown(176, py - 64, "Remove a profile", 148, RemovableProfiles, None, function(v)
+  sec:Dropdown(176, -72, "Remove a profile", 148, RemovableProfiles, None, function(v)
     Ask("Remove the profile %s? This cannot be undone.", { v }, "Remove", function() DeleteProfile(v) end)
   end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
-  local sf = CreateFrame("ScrollFrame", nil, opt, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 16, py - 112)
-  sf:SetPoint("BOTTOMRIGHT", opt, "BOTTOMRIGHT", -30, 16)
+
+  -- Appearance: style, minimap button, window look
+  sec = opt:Section("style", "Appearance", 170, false, "palette")
+  local function CurrentStyle() return accDB.style or "logo" end
+  sec:Dropdown(176, -8, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
+    if v == CurrentStyle() then return end
+    accDB.style = v
+    UI:AskReload()
+  end, "Colours of StatTrim's window. Applies after reloading the interface.")
+  sec:Check(16, -28, "Minimap button", "Show the StatTrim button at the minimap.",
+    function() return not accDB.minimap.hide end, SetMinimapShown)
+  sec:WindowLook(UI:Look(accDB), -58)
+
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)
   sf:SetScrollChild(opt.content)

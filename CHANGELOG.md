@@ -12,6 +12,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - The list window opens and closes each category with the +/- in front of it, all closed at first, so the list starts short. Your open categories are remembered.
 - Short command /st opens the addon (next to the long one).
 - /stt menu (or /stt list) opens the list window; /stt alone still switches edit mode.
+- Role templates hide single stats by name, from the stats panel of Forever (it has no Spell, Melee or Ranged category): for example Tank hides Ranged, Ranged Attack Power, Spell Damage and Spell Healing. Resistances stay as you set them.
 
 ### Look
 
@@ -34,6 +35,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - Shared toolkit updated to BencepoUI 30 (a confirm dialog in the popup look, for ProfCD's questions later; Edit Mode panels can be redrawn by the addon); no visible change here.
 - Code check: a stale global (`UISpecialFrames`) left the LuaLS settings, and CLAUDE.md states the taint rules; no visible change.
 - Simpler code in StatTrim itself: one helper for the checkboxes on the rows, one for hiding or showing a stat, fewer small wrappers; no visible change.
+- List window: Profiles and Appearance (style, minimap button, window look) are sections under the list that you open and close, closed at first. The profile controls are now visible.
 
 ### Fixes
 
@@ -42,6 +44,7 @@ StatTrim 2.0: a new look for the list window with foldable categories, a window 
 - Fix: no Lua error in edit mode when the game hides a stat label's position as a secret value; that label then stays in place instead of moving right of its checkbox.
 - Gear icon: its tooltip switches between "show/hide and reorder stats" and "finish editing" right after the click, not only when the mouse comes back.
 
+- Edit mode: a category title such as "Primary Attributes" is no longer covered by its checkboxes, and a title or stat name too long for its room gets a smaller font instead of being cut.
 ## 1.3.1
 
 - Code cleanup, no change in behaviour. The minimap setting now lives only in LibDBIcon's own `minimap.hide` (migrated automatically).

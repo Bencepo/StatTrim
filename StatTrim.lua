@@ -1017,7 +1017,9 @@ end
 local BUG_URL = "https://github.com/Bencepo/StatTrim/issues/new/choose"
 local ACCENT = { 0.118, 0.788, 0.235, 1 } -- the green of the logo
 local OPT_W, OPT_H = 340, 640
-local LIST_H = 300 -- height of the scrolling list of categories and stats
+-- the scrolling list of categories and stats takes the height of its rows, between these two;
+-- only a longer list scrolls (Ben, Dec 2026: no empty area under the categories)
+local LIST_MIN, LIST_MAX = 40, 300
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CHECK_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 
@@ -1117,6 +1119,20 @@ function RefreshOptions()
   for j = i + 1, #opt.checks do opt.checks[j]:Hide() end
   for j = #db.known.cats + 1, #opt.folds do opt.folds[j]:Hide() end
   opt.content:SetHeight(max(y, 10))
+  -- the list as tall as its rows (the empty text needs LIST_MIN), the window follows
+  local listH = min(LIST_MAX, max(LIST_MIN, y))
+  local top = opt.listBanner
+  if top.h ~= 58 + listH then
+    top.h = 58 + listH
+    top:SetHeight(top.h)
+    -- keep the top edge where it is, as a click on a section heading does
+    local left, wtop = opt:GetLeft(), opt:GetTop()
+    if left and wtop then
+      opt:ClearAllPoints()
+      opt:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, wtop)
+    end
+    opt:Relayout()
+  end
 end
 
 local function ResetHidden()
@@ -1147,7 +1163,8 @@ local function BuildOptions()
   })
   -- under the crest: the list tools as tiles and the list, then Profiles and Appearance as
   -- sections (closed at first, like in the other Bencepo addons)
-  local top = opt:Banner(58 + LIST_H)
+  local top = opt:Banner(58 + LIST_MIN)
+  opt.listBanner = top
   top:Tiles(4, 0, OPT_W - 32, 3, {
     { "eye", "Show all", ResetHidden, "Every category and stat visible again." },
     { "refresh", "Rescan list", function()
@@ -1162,9 +1179,9 @@ local function BuildOptions()
   -- Profiles: the active one, role templates, copy and remove, one per spec
   -- Labels above the controls, nothing side by side that could meet: the name of the active
   -- profile has two lines, and the profile lists (which grow to the longest name) a row each.
-  local sec = opt:Section("profiles", "Profiles", 200, false, "layers")
+  local sec = opt:Section("profiles", "Profiles", 180, false, "layers")
   sec:Text(16, -8, "Active profile")
-  opt.profText = sec:Text(16, -22, "", OPT_W - 32)
+  opt.profText = sec:Text(16, -21, "", OPT_W - 32)
   opt.profText:SetWordWrap(true)
   opt.profText:SetMaxLines(2)
   local function Ask(text, args, accept, fn)
@@ -1187,7 +1204,7 @@ local function BuildOptions()
   local function OtherProfiles() return Profiles(false) end
   local function RemovableProfiles() return Profiles(true) end
   local function None() return nil end
-  sec:Dropdown(16, -54, "Template", 130, TemplateItems, None, function(v)
+  sec:Dropdown(16, -50, "Template", 130, TemplateItems, None, function(v)
     for _, t in ipairs(TEMPLATES) do
       if t[1] == v then
         Ask("Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays.",
@@ -1195,24 +1212,24 @@ local function BuildOptions()
       end
     end
   end, "Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards.", "Choose a role")
-  sec:Check(176, -70, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
+  sec:Check(176, -66, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
     function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
-  sec:Dropdown(16, -100, "Copy from", 148, OtherProfiles, None, function(v)
+  sec:Dropdown(16, -92, "Copy from", 148, OtherProfiles, None, function(v)
     Ask("Copy the hidden stats and the order of %s into %s? This replaces the setup of %s.",
       { v, profKey, profKey }, "Copy", function() CopyProfile(v) end)
   end, "Replaces the active profile with a copy of another character's or spec's profile.", "Choose a profile")
-  sec:Dropdown(16, -146, "Remove a profile", 148, RemovableProfiles, None, function(v)
+  sec:Dropdown(16, -134, "Remove a profile", 148, RemovableProfiles, None, function(v)
     Ask("Remove the profile %s? This cannot be undone.", { v }, "Remove", function() DeleteProfile(v) end)
   end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
 
   -- Item levels (#33): one switch per place
-  sec = opt:Section("itemlevels", "Item levels", 150, false, "bag")
+  sec = opt:Section("itemlevels", "Item levels", 130, false, "bag")
   for i, p in ipairs(ns.ILvlPlaces) do
     local key = p[1]
-    sec:Check(i % 2 == 1 and 16 or 176, -8 - floor((i - 1) / 2) * 26, p[2], p[3],
+    sec:Check(i % 2 == 1 and 16 or 176, -8 - floor((i - 1) / 2) * 24, p[2], p[3],
       function() return ns.ILvlGet(key) end, function(v) ns.ILvlSet(key, v) end)
   end
-  sec:Dropdown(16, -94, "Position on the icon", 148, ns.ILVL_POSITIONS, ns.ILvlPos, ns.ILvlSetPos,
+  sec:Dropdown(16, -84, "Position on the icon", 148, ns.ILVL_POSITIONS, ns.ILvlPos, ns.ILvlSetPos,
     "Where the item level number sits on each item icon.")
 
   -- Appearance: style, minimap button, window look

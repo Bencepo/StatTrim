@@ -1020,6 +1020,8 @@ local OPT_W, OPT_H = 340, 640
 -- the scrolling list of categories and stats takes the height of its rows, between these two;
 -- only a longer list scrolls (Ben, Dec 2026: no empty area under the categories)
 local LIST_MIN, LIST_MAX = 40, 300
+-- the list's top in the banner: under the tiles and the line on where to reorder (menu audit)
+local LIST_TOP = 76
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CHECK_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 
@@ -1122,8 +1124,8 @@ function RefreshOptions()
   -- the list as tall as its rows (the empty text needs LIST_MIN), the window follows
   local listH = min(LIST_MAX, max(LIST_MIN, y))
   local top = opt.listBanner
-  if top.h ~= 58 + listH then
-    top.h = 58 + listH
+  if top.h ~= LIST_TOP + listH then
+    top.h = LIST_TOP + listH
     top:SetHeight(top.h)
     -- keep the top edge where it is, as a click on a section heading does
     local left, wtop = opt:GetLeft(), opt:GetTop()
@@ -1159,11 +1161,17 @@ local function BuildOptions()
   local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style, UI:Look(accDB))
   opt = UI:CreateWindow({
     name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
-    width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL, compact = 52,
+    width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
+    tabs = true, site = "https://bencepo.github.io/stattrim/",
   })
-  -- under the crest: the list tools as tiles and the list, then Profiles and Appearance as
-  -- sections (closed at first, like in the other Bencepo addons)
-  local top = opt:Banner(58 + LIST_MIN)
+  -- tabs instead of closed sections (menu audit, Dec 25): Stats (pages List and Profiles), Item
+  -- levels, Look
+  for _, t in ipairs({ { "stats", "Stats", "list" }, { "ilvl", "Item levels", "bag" }, { "look", "Look", "palette" } }) do
+    opt:Tab(t[1], t[2], t[3])
+  end
+  local statPages = opt:Tab("stats"):SubTabs({ { "list", "List", "list" }, { "profiles", "Profiles", "layers" } })
+  -- the list tools as tiles, where to reorder, and the list
+  local top = statPages.list:Banner(LIST_TOP + LIST_MIN)
   opt.listBanner = top
   top:Tiles(4, 0, OPT_W - 32, 3, {
     { "eye", "Show all", ResetHidden, "Every category and stat visible again." },
@@ -1173,13 +1181,14 @@ local function BuildOptions()
     { "list", "Default order", ResetOrder, "Puts categories and stats back in the game's own order. What is hidden stays hidden." },
   }, 50)
   local sf = CreateFrame("ScrollFrame", nil, top, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 4, -58)
+  top:Text(4, -56, "Reorder with the gear icon in the character window.", OPT_W - 32)
+  sf:SetPoint("TOPLEFT", 4, -LIST_TOP)
   sf:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -18, 0)
 
   -- Profiles: the active one, role templates, copy and remove, one per spec
   -- Labels above the controls, nothing side by side that could meet: the name of the active
   -- profile has two lines, and the profile lists (which grow to the longest name) a row each.
-  local sec = opt:Section("profiles", "Profiles", 180, false, "layers")
+  local sec = statPages.profiles:Section("profiles", "Profiles", 180, "layers")
   sec:Text(16, -8, "Active profile")
   opt.profText = sec:Text(16, -21, "", OPT_W - 32)
   opt.profText:SetWordWrap(true)
@@ -1223,7 +1232,8 @@ local function BuildOptions()
   end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
 
   -- Item levels (#33): one switch per place
-  sec = opt:Section("itemlevels", "Item levels", 130, false, "bag")
+  opt:Tab("ilvl")
+  sec = opt:Section("itemlevels", "Item levels", 130, "bag")
   for i, p in ipairs(ns.ILvlPlaces) do
     local key = p[1]
     sec:Check(i % 2 == 1 and 16 or 176, -8 - floor((i - 1) / 2) * 24, p[2], p[3],
@@ -1232,21 +1242,24 @@ local function BuildOptions()
   sec:Dropdown(16, -84, "Position on the icon", 148, ns.ILVL_POSITIONS, ns.ILvlPos, ns.ILvlSetPos,
     "Where the item level number sits on each item icon.")
 
-  -- Appearance: style, minimap button, window look
-  sec = opt:Section("style", "Appearance", 170, false, "palette")
+  -- Look: style and window look, the minimap button, the import offer (Export and Import in the footer)
+  opt:Tab("look")
+  sec = opt:Section("style", "Window", 170, "palette")
   local function CurrentStyle() return accDB.style or "logo" end
-  sec:Dropdown(176, -8, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
+  sec:Dropdown(16, -6, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
     if v == CurrentStyle() then return end
     accDB.style = v
     UI:AskReload()
   end, "Colours of StatTrim's window. Applies after reloading the interface.")
-  sec:Check(16, -28, "Minimap button", "Show the StatTrim button at the minimap.",
-    function() return not accDB.minimap.hide end, SetMinimapShown)
   sec:WindowLook(UI:Look(accDB), -58)
-
-  -- settings strings and the import offer on new characters (BencepoUI 33)
-  sec = opt:Section("share", "Share settings", 64, false, "users")
-  sec:ShareSettings(16, -8)
+  -- the minimap switch sits here in every Bencepo addon (menu audit, Dec 25)
+  sec = opt:Section("general", "General", 32, "gear")
+  sec:Check(16, -8, "Minimap button", "Show the StatTrim button at the minimap.",
+    function() return not accDB.minimap.hide end, SetMinimapShown)
+  -- the import offer on new characters (BencepoUI 33); Export and Import sit in the footer
+  sec = opt:Section("share", "Share settings", 32, "users")
+  sec:OfferCheck(16, -8)
+  opt:Footer()
 
   opt.content = CreateFrame("Frame", nil, sf)
   opt.content:SetSize(OPT_W - 60, 10)

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fixed: with the average item level row switched off and nothing hidden or reordered, the list window stayed empty (on a new character or after "Rescan list").
+- Settings window: Cancel in the colour picker no longer saves a colour, and imported looks keep working without a reload; the version shows only once.
 
 ## 2.0.0
 

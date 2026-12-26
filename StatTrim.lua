@@ -10,6 +10,7 @@ local format = string.format
 local function Say(...) print("|cff66ccffStatTrim|r", ...) end
 local accDB, db, prof, container, opt, editBtn, LDBIcon -- prof: the active profile (hidden, order)
 local editMode = false
+local discover = false -- nothing read yet: lay out until the window closes, so the list window fills
 local RefreshOptions, ToggleOptions
 local EMPTY = {}
 
@@ -292,7 +293,7 @@ local WHEEL_STEP = 46
 local Relayout
 
 local function Active()
-  if editMode then return true end
+  if editMode or discover then return true end
   if next(prof.hidden) or prof.show then return true end
   if prof.order.cats or next(prof.order.stats) then return true end
   -- the item level row (#33) needs StatTrim's layout to sit among the game's rows
@@ -1176,7 +1177,7 @@ local function BuildOptions()
   top:Tiles(4, 0, OPT_W - 32, 3, {
     { "eye", "Show all", ResetHidden, "Every category and stat visible again." },
     { "refresh", "Rescan list", function()
-      db.known = { cats = {}, stats = {} }; wipe(knownSets); container = nil; Apply(); RefreshOptions()
+      db.known = { cats = {}, stats = {} }; wipe(knownSets); container = nil; discover = true; Apply(); RefreshOptions()
     end, "Forgets the list and reads the stats panel again, e.g. after the game added a stat." },
     { "list", "Default order", ResetOrder, "Puts categories and stats back in the game's own order. What is hidden stays hidden." },
   }, 50)
@@ -1439,6 +1440,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
       db.known.stats[old] = nil
       for i = #db.known.cats, 1, -1 do if db.known.cats[i] == old then tremove(db.known.cats, i) end end
     end
+    discover = #db.known.cats == 0
   elseif TALENT_EVENTS[event] then
     if prof and db.perSpec then UseProfile() end
   elseif event == "PLAYER_REGEN_ENABLED" then
@@ -1466,7 +1468,9 @@ ev:SetScript("OnEvent", function(self, event, arg)
       local wasEdit = editMode
       editMode = false
       if editBtn then editBtn:UnlockHighlight() end
-      if wasEdit and prof then
+      local read = discover and #db.known.cats > 0
+      if read then discover = false end
+      if (wasEdit or read) and prof then
         if not Active() then
           RestoreAll()
         elseif container then

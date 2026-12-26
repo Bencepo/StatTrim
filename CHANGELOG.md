@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: with the average item level row switched off and nothing hidden or reordered, the list window stayed empty (on a new character or after "Rescan list").
+
 ## 2.0.0
 
 StatTrim 2.0: item levels on your gear, profiles per character or spec with role templates, a new look with tabs, and fixes for taint and stats in the wrong category.

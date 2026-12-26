@@ -909,6 +909,8 @@ end
 -- "Name - Realm: Tree". The rows seen (db.known) stay per character.
 ---------------------------------------------------------------------------
 local charKey, profKey
+-- On Forever GetRealmName() is empty: "Name - " and "Name - : Tree" show as "Name" and "Name: Tree".
+local function Shown(key) return (key:gsub(" %- :", ":"):gsub(" %- $", "")) end
 
 -- a fresh profile, or a copy of src (a profile, or the per-character tables before profiles)
 local function NewProfile(src)
@@ -922,13 +924,65 @@ local function NewProfile(src)
   return p
 end
 
+-- WoW Forever's talents are the trait system; GetTalentTabInfo has nothing there. The talent trees are
+-- the node groups with a display name; their order is the one on screen, left to right.
+-- Returns { { name, points, x }, ... } or nil while the game has no talents to read.
+local function TraitTrees()
+  if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo
+    and C_Traits.GetGroupDisplayInfoByTreeID) then return nil end
+  local function ask(f, ...)
+    if not f then return nil end
+    local ok, v = pcall(f, ...)
+    if ok then return Pub(v) end
+  end
+  -- the active group's config is what the talent window shows; the class talents' one is the fallback
+  local S, configs = C_SpecializationInfo, {}
+  if S and S.GetCombatConfigIDForSpecGroup then
+    configs[1] = ask(S.GetCombatConfigIDForSpecGroup, ask(S.GetActiveSpecGroup) or 1)
+  end
+  configs[#configs + 1] = C_ClassTalents and ask(C_ClassTalents.GetActiveConfigID)
+  for _, config in ipairs(configs) do
+    local info = ask(C_Traits.GetConfigInfo, config)
+    local trees, total = {}, 0
+    for _, treeID in ipairs(type(info) == "table" and info.treeIDs or {}) do
+      local byGroup = {}
+      for _, g in ipairs(ask(C_Traits.GetGroupDisplayInfoByTreeID, treeID) or {}) do
+        local name = Pub(g.displayName)
+        if g.groupID and type(name) == "string" and name ~= "" then
+          local t = { name = name, points = 0, x = math.huge }
+          byGroup[g.groupID], trees[#trees + 1] = t, t
+        end
+      end
+      for _, nodeID in ipairs(next(byGroup) and ask(C_Traits.GetTreeNodes, treeID) or {}) do
+        local node = ask(C_Traits.GetNodeInfo, config, nodeID)
+        for _, groupID in ipairs(type(node) == "table" and node.groupIDs or {}) do
+          local t = byGroup[groupID]
+          if t then
+            local rank, x = Pub(node.currentRank), Pub(node.posX)
+            if type(rank) == "number" then t.points, total = t.points + rank, total + rank end
+            if type(x) == "number" and x < t.x then t.x = x end
+          end
+        end
+      end
+    end
+    if total > 0 then
+      table.sort(trees, function(a, b) return a.x < b.x end)
+      return trees
+    end
+  end
+  return nil
+end
+
 -- The talent tree with the most points; nil without points or when the game hides them.
 -- GetTalentTabInfo: name, icon, points (Classic) or id, name, description, icon, points (later clients).
 local function SpecName()
-  if not (GetTalentTabInfo and GetNumTalentTabs) then return nil end
+  local best, bestPts = nil, 0
+  for _, t in ipairs(TraitTrees() or {}) do
+    if t.points > bestPts then best, bestPts = t.name, t.points end
+  end
+  if best or not (GetTalentTabInfo and GetNumTalentTabs) then return best end
   local n = Pub(GetNumTalentTabs())
   if type(n) ~= "number" then return nil end
-  local best, bestPts = nil, 0
   for i = 1, n do
     local r = { pcall(GetTalentTabInfo, i) }
     local name, pts
@@ -1088,7 +1142,7 @@ local function GetFold(i)
 end
 
 function RefreshOptions()
-  opt.profText:SetText("|cffffffff" .. profKey .. "|r")
+  opt.profText:SetText("|cffffffff" .. Shown(profKey) .. "|r")
   opt.empty:SetShown(#db.known.cats == 0)
   local i, y = 0, 2
   local open = accDB.openCats or EMPTY
@@ -1206,7 +1260,7 @@ local function BuildOptions()
   local function Profiles(forRemove)
     local list = {}
     for key in next, accDB.profiles do
-      if key ~= profKey and not (forRemove and key == charKey) then list[#list + 1] = { key, key } end
+      if key ~= profKey and not (forRemove and key == charKey) then list[#list + 1] = { key, Shown(key) } end
     end
     tsort(list, function(a, b) return a[1] < b[1] end)
     return list
@@ -1218,7 +1272,7 @@ local function BuildOptions()
     for _, t in ipairs(TEMPLATES) do
       if t[1] == v then
         Ask("Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays.",
-          { t[2], profKey, table.concat(t, ", ", 3) }, "Apply", function() ApplyTemplate(t) end)
+          { t[2], Shown(profKey), table.concat(t, ", ", 3) }, "Apply", function() ApplyTemplate(t) end)
       end
     end
   end, "Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards.", "Choose a role")
@@ -1226,7 +1280,7 @@ local function BuildOptions()
     function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
   sec:Dropdown(16, -92, "Copy from", 148, OtherProfiles, None, function(v)
     Ask("Copy the hidden stats and the order of %s into %s? This replaces the setup of %s.",
-      { v, profKey, profKey }, "Copy", function() CopyProfile(v) end)
+      { Shown(v), Shown(profKey), Shown(profKey) }, "Copy", function() CopyProfile(v) end)
   end, "Replaces the active profile with a copy of another character's or spec's profile.", "Choose a profile")
   sec:Dropdown(16, -134, "Remove a profile", 148, RemovableProfiles, None, function(v)
     Ask("Remove the profile %s? This cannot be undone.", { v }, "Remove", function() DeleteProfile(v) end)
@@ -1409,7 +1463,8 @@ ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 -- talent changes for one profile per spec; not every client knows every event
-local TALENT_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true }
+local TALENT_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
+  TRAIT_CONFIG_UPDATED = true, TRAIT_CONFIG_LIST_UPDATED = true }
 for e in next, TALENT_EVENTS do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(self, event, arg)
   if event == "ADDON_LOADED" and arg == ADDON then
@@ -1456,6 +1511,10 @@ ev:SetScript("OnEvent", function(self, event, arg)
     self:UnregisterEvent("PLAYER_LOGIN")
     pcall(ns.Shared)
     InitProfiles()
+    -- the talents may come a moment after the login
+    if C_Timer and C_Timer.After then
+      C_Timer.After(3, function() if db.perSpec then UseProfile() end end)
+    end
     RegisterMinimap()
     if not CharacterFrame then
       Say("CharacterFrame not found – addon inactive.")

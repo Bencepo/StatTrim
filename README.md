@@ -12,6 +12,7 @@
 - **Merge categories.** Hide just a category name: its stats join the category above.
 - **Reorder.** Move categories and stats up and down with arrows.
 - **Profiles.** Per character or per spec, copy another character's setup, or start from a role template.
+- **Item levels.** On every equipped slot in the item's quality colour, optional in your bags, at merchants, on loot and in the inspect window. The average is a stat row of its own.
 - **Edit in the window.** The gear icon above the stats panel switches edit mode on and off.
 
 ## How to use

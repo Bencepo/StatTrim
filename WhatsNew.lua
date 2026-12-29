@@ -2,27 +2,8 @@
 -- The "What's new" window of BencepoUI shows these lines once after an update.
 local _, ns = ...
 ns.WhatsNew = {
-	{ "p", "StatTrim 2.0: item levels on your gear, profiles per character or spec with role templates, a new look with tabs, and fixes for taint and stats in the wrong category." },
-	{ "h", "New" },
-	{ 1, "Item levels: every equipped slot in the character window shows its item level in the item's quality colour. Optional on the inspect window, in your bags (also Baganator's), at merchants and on loot. Choose where the number sits on the icon; it moves aside while a cooldown counts down. Replaces Simple Item Level." },
-	{ 1, "Average item level: a new stat row in General; hide or move it like any other stat." },
-	{ 1, "Profiles: your hidden stats and order are a profile, saved for all characters. Copy another character's, remove old ones, or give each talent tree its own profile (\"One profile per spec\")." },
-	{ 1, "Role templates: Tank, Healer, Melee, Caster and Hunter show only the few stats that role needs and hide the rest; a category with nothing left loses its title too." },
-	{ 1, "New characters: StatTrim offers to copy the profiles of another character of the same class." },
-	{ 1, "Settings in tabs: Stats, Item levels and Look, with Export and Import at the bottom." },
-	{ 1, "Share settings: Export gives your settings as one line of text; Import shows every change before anything is applied." },
-	{ 1, "What's new: after an update a window lists the changes once; the sparkle button in the settings header opens it any time." },
-	{ 1, "Report a bug: the bug button in the settings header gives the link for a new issue and a report to copy (version, client, the errors the addon caught). When the addon causes a Lua error, a small message says so once (never in combat)." },
-	{ 1, "Window look: opacity, background colour (or none) and an accent colour of your own." },
-	{ 1, "Short commands: /st, /stt menu, /stt list. /stt alone still switches edit mode." },
-	{ "h", "Look" },
-	{ 1, "New list window in StatTrim green (styles Logo, Slate, Graphite), with tiles, icons and switches; categories fold open with +/- and the list is only as tall as it needs to be." },
-	{ 1, "No text is cut off any more: long titles and stat names get a smaller font." },
-	{ "h", "Fixes" },
-	{ 1, "No more taint: the game's popups and Escape menu stay untouched (no more blocked actions)." },
-	{ 1, "With some stats hidden, a stat could land in the wrong category after the game refreshed the panel. If your list still shows such a mix, click \"Rescan list\" once." },
-	{ 1, "No Lua error in edit mode when the game hides a stat label's position." },
-	{ 1, "Edit mode: category titles are no longer covered by their checkboxes." },
-	{ 1, "The gear icon's tooltip changes right after the click." },
+	{ 1, "Fixed: with the average item level row switched off and nothing hidden or reordered, the list window stayed empty (on a new character or after \"Rescan list\")." },
+	{ 1, "\"One profile per spec\" works on WoW Forever: the talent tree is read from the game's new talent system (before, every spec used the same profile). Profile names no longer end in a dash." },
+	{ 1, "Settings window: Cancel in the colour picker no longer saves a colour, and imported looks keep working without a reload; the version shows only once." },
 }
-ns.WhatsNewSum = "e8ed6ee7"
+ns.WhatsNewSum = "5a6eb1d7"

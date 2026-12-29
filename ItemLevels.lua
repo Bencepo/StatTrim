@@ -6,8 +6,11 @@
 local _, ns = ...
 local pairs, next, select, type, floor, pcall = pairs, next, select, type, math.floor, pcall
 local format = string.format
+local L = ns.L
 
+-- the row's name as StatTrim's key (saved: hidden, order), English in every language
 local ROW_LABEL = "Item Level"
+ns.ILVL_ROW = ROW_LABEL
 -- the places with a switch, and whether each is on before the player chooses
 local DEFAULTS = { char = true, inspect = false, bags = false, merchant = false, loot = false, row = true }
 -- slots counted for the average: every gear slot but shirt (4) and tabard (19)
@@ -99,9 +102,9 @@ ns.ILVL_OFFSETS = {
   BOTTOMLEFT = { 2, 2 }, BOTTOM = { 0, 2 }, BOTTOMRIGHT = { -1, 2 },
 }
 ns.ILVL_POSITIONS = {
-  { "TOPLEFT", "Top left" }, { "TOP", "Top" }, { "TOPRIGHT", "Top right" },
-  { "LEFT", "Left" }, { "CENTER", "Centre" }, { "RIGHT", "Right" },
-  { "BOTTOMLEFT", "Bottom left" }, { "BOTTOM", "Bottom" }, { "BOTTOMRIGHT", "Bottom right" },
+  { "TOPLEFT", L["Top left"] }, { "TOP", L["Top"] }, { "TOPRIGHT", L["Top right"] },
+  { "LEFT", L["Left"] }, { "CENTER", L["Centre"] }, { "RIGHT", L["Right"] },
+  { "BOTTOMLEFT", L["Bottom left"] }, { "BOTTOM", L["Bottom"] }, { "BOTTOMRIGHT", L["Bottom right"] },
 }
 function ns.ILvlPos()
   local p = cfg and cfg.pos
@@ -308,7 +311,7 @@ local function HookBaganator()
   local api = bag and bag.API
   if bagan.on or not (api and api.RegisterCornerWidget) then return end
   bagan.on = true
-  pcall(api.RegisterCornerWidget, "StatTrim: item level", "stattrim_itemlevel", function(widget, details)
+  pcall(api.RegisterCornerWidget, L["StatTrim: item level"], "stattrim_itemlevel", function(widget, details)
     local ok, r = pcall(BaganUpdate, widget, details)
     if ok then return r end
     return false
@@ -405,9 +408,9 @@ end
 
 local function RowEnter(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-  GameTooltip:SetText(ROW_LABEL, 1, 1, 1)
-  GameTooltip:AddLine(format("Average of your equipped gear: %.1f", Average()), 1, 0.82, 0)
-  GameTooltip:AddLine("Shirt and tabard do not count. A two-handed weapon counts for both hands.", 0.7, 0.7, 0.7, true)
+  GameTooltip:SetText(L[ROW_LABEL], 1, 1, 1)
+  GameTooltip:AddLine(format(L["Average of your equipped gear: %.1f"], Average()), 1, 0.82, 0)
+  GameTooltip:AddLine(L["Shirt and tabard do not count. A two-handed weapon counts for both hands."], 0.7, 0.7, 0.7, true)
   GameTooltip:Show()
 end
 
@@ -444,7 +447,7 @@ local function GetRow(container)
     row.value = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     row.label:SetJustifyH("LEFT")
     row.value:SetJustifyH("RIGHT")
-    row.label:SetText(ROW_LABEL)
+    row.label:SetText(L["Item Level"])
     row:EnableMouse(true)
     row:SetScript("OnEnter", RowEnter)
     row:SetScript("OnLeave", GameTooltip_Hide)
@@ -526,12 +529,12 @@ local function RefreshAll()
 end
 
 ns.ILvlPlaces = {
-  { "char", "Character window", "Item level on each equipped slot of your character window." },
-  { "inspect", "Inspect window", "Item level on the gear of the player you inspect." },
-  { "bags", "Bags", "Item level on gear in your bags: the game's own bag windows and, when it is loaded, Baganator (its bags and bank; corner widget \"StatTrim: item level\" in Baganator's settings)." },
-  { "merchant", "Merchant", "Item level on gear a merchant sells or buys back." },
-  { "loot", "Loot", "Item level on gear in the loot window." },
-  { "row", "Average row", "The average item level of your equipped gear as a row in the stats panel. Hide or move it like any other stat." },
+  { "char", L["Character window"], L["Item level on each equipped slot of your character window."] },
+  { "inspect", L["Inspect window"], L["Item level on the gear of the player you inspect."] },
+  { "bags", L["Bags"], L["Item level on gear in your bags: the game's own bag windows and, when it is loaded, Baganator (its bags and bank; corner widget \"StatTrim: item level\" in Baganator's settings)."] },
+  { "merchant", L["Merchant"], L["Item level on gear a merchant sells or buys back."] },
+  { "loot", L["Loot"], L["Item level on gear in the loot window."] },
+  { "row", L["Average row"], L["The average item level of your equipped gear as a row in the stats panel. Hide or move it like any other stat."] },
 }
 
 function ns.ILvlGet(place) return On(place) end

@@ -21,7 +21,7 @@ StatTrim: hide, merge and reorder categories and stats in the character window o
 
 ## Rules
 
-- English only: UI texts and descriptions, no translations, no `Notes-xxXX` in the .toc.
+- English is the source language: every visible text goes through `L["..."]` (`Locales.lua`), German in `Locales.deDE.lua`; run `python3 tools/locales.py` after changing texts. Keys, saved values and texts compared with game data stay English.
 - Taint: never write to Blizzard globals (StaticPopupDialogs, ColorPickerFrame, UIPanelWindows and the like) and never close the game's panels from addon code (no `HideUIPanel(SettingsPanel)`). StatTrim writes only its own globals (`StatTrimDB`, `StatTrimCharDB`, `SLASH_STATTRIM*`, `StatTrim_OnCompartmentClick`) and its own `SlashCmdList.STATTRIM` entry.
 - Buttons instead of chat commands: the gear icon (click: edit mode, right-click: list window) and the addon menu entry open everything; the list window has Show all, Rescan list, Default order and Report a bug.
 - CI runs luacheck and LuaLS with the WoW API annotations; LuaLS must report zero diagnostics or the release stops.

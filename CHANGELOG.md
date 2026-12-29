@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
 
 - Fixed: with the average item level row switched off and nothing hidden or reordered, the list window stayed empty (on a new character or after "Rescan list").
 - "One profile per spec" works on WoW Forever: the talent tree is read from the game's new talent system (before, every spec used the same profile). Profile names no longer end in a dash.

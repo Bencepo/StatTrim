@@ -1002,6 +1002,72 @@ local function ProfileKey()
   return spec and (charKey .. ": " .. spec) or charKey
 end
 
+-- Rows are known by their visible text only, in the client's language. A template's stats are therefore
+-- also looked up as the game's own global strings (several candidates: the first name is English).
+local STAT_GLOBALS = {
+  ["Stamina"] = { "SPELL_STAT3_NAME" },
+  ["Strength"] = { "SPELL_STAT1_NAME" },
+  ["Agility"] = { "SPELL_STAT2_NAME" },
+  ["Intellect"] = { "SPELL_STAT4_NAME" },
+  ["Spirit"] = { "SPELL_STAT5_NAME" },
+  ["Defense"] = { "DEFENSE", "STAT_DEFENSE" },
+  ["Armor"] = { "ARMOR", "STAT_ARMOR" },
+  ["Dodge"] = { "STAT_DODGE", "DODGE", "DODGE_CHANCE" },
+  ["Parry"] = { "STAT_PARRY", "PARRY", "PARRY_CHANCE" },
+  ["Hit Chance"] = { "STAT_HIT_CHANCE", "HIT_CHANCE" },
+  ["Critical Strike"] = { "STAT_CRITICAL_STRIKE", "CRIT_CHANCE", "MELEE_CRIT_CHANCE" },
+  ["Attack Power"] = { "STAT_ATTACK_POWER", "ATTACK_POWER", "MELEE_ATTACK_POWER", "ITEM_MOD_ATTACK_POWER_SHORT" },
+  ["Ranged Attack Power"] = { "STAT_RANGED_ATTACK_POWER", "RANGED_ATTACK_POWER", "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" },
+  ["Main Hand"] = { "INVTYPE_WEAPONMAINHAND", "MAINHANDSLOT" },
+  ["Off Hand"] = { "INVTYPE_WEAPONOFFHAND", "SECONDARYHANDSLOT" },
+  ["Ranged"] = { "INVTYPE_RANGED", "RANGED", "RANGEDSLOT" },
+  ["Spell Damage"] = { "STAT_SPELLDAMAGE", "STAT_SPELL_DAMAGE", "SPELL_DAMAGE", "BONUS_DAMAGE" },
+  ["Spell Healing"] = { "STAT_SPELLHEALING", "STAT_SPELL_HEALING", "SPELL_HEALING", "BONUS_HEALING" },
+}
+
+-- every name a template stat may carry, lower case -> true, and the client's first one
+local function StatNames(english)
+  local names, own = { [english:lower()] = true }, nil
+  for _, key in ipairs(STAT_GLOBALS[english] or EMPTY) do
+    local v = Clean(_G[key])
+    if v then
+      names[v:lower()] = true
+      own = own or v
+    end
+  end
+  return names, own or english
+end
+
+-- The template against the rows seen in the character window: the names to keep (lower case) and the
+-- client's names of the rows that stay; no rows matched: an empty list.
+local function ResolveTemplate(t, known)
+  local show, rows, seen = {}, {}, {}
+  for i = 3, #t do
+    local names = StatNames(t[i])
+    for name in pairs(names) do show[name] = true end
+    for _, cat in ipairs(known.cats) do
+      for _, label in ipairs(known.stats[cat] or EMPTY) do
+        if names[label:lower()] and not seen[label] then
+          seen[label] = true
+          rows[#rows + 1] = label
+        end
+      end
+    end
+  end
+  return show, rows
+end
+
+-- A template saved with English names (applied before this, also on another client language): add the
+-- client's names.
+local function LocalizeShow(show)
+  if not show then return end
+  for english in pairs(STAT_GLOBALS) do
+    if show[english:lower()] then
+      for name in pairs((StatNames(english))) do show[name] = true end
+    end
+  end
+end
+
 -- Picks the profile for this character and spec; a new spec profile starts as a copy of the
 -- character's own. True when the active profile changed.
 local function SelectProfile()
@@ -1009,6 +1075,7 @@ local function SelectProfile()
   if not profiles[key] then profiles[key] = NewProfile(profiles[charKey]) end
   if prof == profiles[key] then return false end
   prof, profKey = profiles[key], key
+  LocalizeShow(prof.show)
   return true
 end
 
@@ -1042,7 +1109,7 @@ local function DeleteProfile(key)
   if key ~= profKey and key ~= charKey then accDB.profiles[key] = nil end
 end
 
--- Role templates (Ben, #27): the only stats a role keeps, by their visible name; every other stat
+-- Role templates (Ben, #27): the only stats a role keeps; every other stat
 -- is hidden, General and Resistances included, also rows seen later (a new power bar) and rows a
 -- class lacks. A category with no stat left loses its title too (see DoRelayout). A template
 -- only hides and shows: the order stays, and a box ticked afterwards wins over it.
@@ -1058,8 +1125,11 @@ local TEMPLATES = {
 }
 
 local function ApplyTemplate(t)
-  local show = {}
-  for i = 3, #t do show[t[i]:lower()] = true end
+  local show, rows = ResolveTemplate(t, db.known)
+  if #rows == 0 then
+    Say(L["Template not applied: no stat of the character window matches it. Open the character window once, then try again."])
+    return
+  end
   wipe(prof.hidden)
   prof.show = show
   Apply()
@@ -1273,8 +1343,13 @@ local function BuildOptions()
   sec:Dropdown(16, -50, L["Template"], 130, TemplateItems, None, function(v)
     for _, t in ipairs(TEMPLATES) do
       if t[1] == v then
-        Ask(L["Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays."],
-          { t[2], Shown(profKey), table.concat(t, ", ", 3) }, L["Apply"], function() ApplyTemplate(t) end)
+        local _, rows = ResolveTemplate(t, db.known)
+        if #rows == 0 then
+          ApplyTemplate(t) -- only says why nothing happens
+        else
+          Ask(L["Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays."],
+            { t[2], Shown(profKey), table.concat(rows, ", ") }, L["Apply"], function() ApplyTemplate(t) end)
+        end
       end
     end
   end, L["Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards."], L["Choose a role"])
@@ -1549,11 +1624,29 @@ end)
 SLASH_STATTRIM1 = "/stattrim"
 SLASH_STATTRIM2 = "/stt"
 SLASH_STATTRIM3 = "/st"
+-- /stt names: every known row and the game's global strings with that text (to check the templates on
+-- another client language).
+local function PrintNames()
+  for _, cat in ipairs(db.known.cats) do
+    for _, label in ipairs(db.known.stats[cat] or EMPTY) do
+      local keys = {}
+      for k, v in pairs(_G) do
+        if type(k) == "string" and type(v) == "string" and Clean(v) == label then keys[#keys + 1] = k end
+      end
+      tsort(keys)
+      Say(cat .. " / " .. label .. ": " .. (#keys > 0 and table.concat(keys, " ", 1, min(#keys, 6)) or "-"))
+    end
+  end
+end
+
+ns.Templates = { list = TEMPLATES, resolve = ResolveTemplate, localize = LocalizeShow }
+
 SlashCmdList.STATTRIM = function(msg)
   if not prof then return end
   LibStub("BencepoUI-1.0"):Trail(ADDON, "/stt " .. tostring(msg or ""))
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "dump" then Dump()
+  elseif msg == "names" then PrintNames()
   elseif msg == "reset" then ResetHidden()
   elseif msg == "list" or msg == "menu" or msg == "settings" then ToggleOptions()
   elseif msg == "order" then ResetOrder()

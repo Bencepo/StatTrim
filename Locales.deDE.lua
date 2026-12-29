@@ -44,6 +44,7 @@ local de = {
 	["Active profile"] = "Aktives Profil",
 	["Template"] = "Vorlage",
 	["Choose a role"] = "Rolle wählen",
+	["Template not applied: no stat of the character window matches it. Open the character window once, then try again."] = "Vorlage nicht angewendet: Kein Wert im Charakterfenster passt dazu. Öffne einmal das Charakterfenster und versuch es erneut.",
 	["Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays."] = "Vorlage %s auf %s anwenden? Nur %s bleiben sichtbar; alle anderen Werte werden ausgeblendet, auch Allgemein und Widerstände. Die Reihenfolge bleibt.",
 	["Apply"] = "Anwenden",
 	["Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards."] = "Zeigt im aktiven Profil nur die wenigen Werte, die eine Rolle braucht, und blendet den Rest aus. Du kannst danach weitere anhaken.",

@@ -84,6 +84,7 @@ local tr = {
 	["StatTrim: item level"] = "StatTrim: item level",
 	["Style"] = "Style",
 	["Tank"] = "Tank",
+	["Template not applied: no stat of the character window matches it. Open the character window once, then try again."] = "Template not applied: no stat of the character window matches it. Open the character window once, then try again.",
 	["Template"] = "Template",
 	["The average item level of your equipped gear as a row in the stats panel. Hide or move it like any other stat."] = "The average item level of your equipped gear as a row in the stats panel. Hide or move it like any other stat.",
 	["Top left"] = "Top left",

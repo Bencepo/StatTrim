@@ -929,18 +929,15 @@ end
 -- the node groups with a display name; their order is the one on screen, left to right.
 -- Returns { { name, points, x }, ... } or nil while the game has no talents to read.
 local function TraitTrees()
-  if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo
-    and C_Traits.GetGroupDisplayInfoByTreeID) then return nil end
+  if not C_Traits then return nil end
+  -- pcall also covers a function this client lacks (nil)
   local function ask(f, ...)
-    if not f then return nil end
     local ok, v = pcall(f, ...)
     if ok then return Pub(v) end
   end
   -- the active group's config is what the talent window shows; the class talents' one is the fallback
   local S, configs = C_SpecializationInfo, {}
-  if S and S.GetCombatConfigIDForSpecGroup then
-    configs[1] = ask(S.GetCombatConfigIDForSpecGroup, ask(S.GetActiveSpecGroup) or 1)
-  end
+  if S then configs[1] = ask(S.GetCombatConfigIDForSpecGroup, ask(S.GetActiveSpecGroup) or 1) end
   configs[#configs + 1] = C_ClassTalents and ask(C_ClassTalents.GetActiveConfigID)
   for _, config in ipairs(configs) do
     local info = ask(C_Traits.GetConfigInfo, config)
@@ -1360,7 +1357,7 @@ local function BuildOptions()
       { Shown(v), Shown(profKey), Shown(profKey) }, L["Copy"], function() CopyProfile(v) end)
   end, L["Replaces the active profile with a copy of another character's or spec's profile."], L["Choose a profile"])
   sec:Dropdown(16, -134, L["Remove a profile"], 148, RemovableProfiles, None, function(v)
-    Ask(L["Remove the profile %s? This cannot be undone."], { v }, L["Remove"], function() DeleteProfile(v) end)
+    Ask(L["Remove the profile %s? This cannot be undone."], { Shown(v) }, L["Remove"], function() DeleteProfile(v) end)
   end, L["Removes another profile, for example of a deleted character. The active profile and this character's own one stay."], L["Choose a profile"])
 
   -- Item levels (#33): one switch per place
@@ -1497,7 +1494,7 @@ function ns.Shared()
         local list = {}
         for key, c in pairs(accDB.chars) do
           if key ~= me and type(c) == "table" and c.class == class and accDB.profiles[key] then
-            list[#list + 1] = { key, key, c.seen or 0 }
+            list[#list + 1] = { key, Shown(key), c.seen or 0 }
           end
         end
         table.sort(list, function(a, b) return a[3] > b[3] end)
@@ -1543,6 +1540,12 @@ ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 local TALENT_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
   TRAIT_CONFIG_UPDATED = true, TRAIT_CONFIG_LIST_UPDATED = true }
 for e in next, TALENT_EVENTS do pcall(ev.RegisterEvent, ev, e) end
+-- one talent change fires several of these events at once: read the talents once, a frame later
+local specPending = false
+local function SpecCheck()
+  specPending = false
+  if prof and db.perSpec then UseProfile() end
+end
 ev:SetScript("OnEvent", function(self, event, arg)
   if event == "ADDON_LOADED" and arg == ADDON then
     self:UnregisterEvent("ADDON_LOADED")
@@ -1574,7 +1577,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
     end
     discover = #db.known.cats == 0
   elseif TALENT_EVENTS[event] then
-    if prof and db.perSpec then UseProfile() end
+    if not specPending then specPending = true; C_Timer.After(0, SpecCheck) end
   elseif event == "PLAYER_REGEN_ENABLED" then
     if not prof then return end
     -- Finish deferred restore or relayout once combat ends.
@@ -1589,9 +1592,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
     pcall(ns.Shared)
     InitProfiles()
     -- the talents may come a moment after the login
-    if C_Timer and C_Timer.After then
-      C_Timer.After(3, function() if db.perSpec then UseProfile() end end)
-    end
+    C_Timer.After(3, SpecCheck)
     RegisterMinimap()
     if not CharacterFrame then
       Say(L["CharacterFrame not found – addon inactive."])

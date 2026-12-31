@@ -6,5 +6,6 @@ ns.WhatsNew = {
 	{ 1, "Role templates work on every client language; one that matches no stat is no longer applied." },
 	{ 1, "One talent change reads the talents once instead of once per event (with \"One profile per spec\")." },
 	{ 1, "The \"Remove a profile\" question and the import offer for a new character show profile names without the trailing dash, like the rest of the settings." },
+	{ 1, "Settings: the small page switch is easier to read, with larger and brighter text." },
 }
-ns.WhatsNewSum = "c747926f"
+ns.WhatsNewSum = "e0acb030"

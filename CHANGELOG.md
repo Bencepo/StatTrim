@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Settings: the tooltips of window opacity and background colour say what they change here.
+
+## 2.1.0
+
 - German translation: on a German client the addon speaks German.
 - Role templates work on every client language; one that matches no stat is no longer applied.
 - One talent change reads the talents once instead of once per event (with "One profile per spec").

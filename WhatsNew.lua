@@ -2,10 +2,6 @@
 -- The "What's new" window of BencepoUI shows these lines once after an update.
 local _, ns = ...
 ns.WhatsNew = {
-	{ 1, "German translation: on a German client the addon speaks German." },
-	{ 1, "Role templates work on every client language; one that matches no stat is no longer applied." },
-	{ 1, "One talent change reads the talents once instead of once per event (with \"One profile per spec\")." },
-	{ 1, "The \"Remove a profile\" question and the import offer for a new character show profile names without the trailing dash, like the rest of the settings." },
-	{ 1, "Settings: the small page switch is easier to read, with larger and brighter text." },
+	{ 1, "Settings: the tooltips of window opacity and background colour say what they change here." },
 }
-ns.WhatsNewSum = "e0acb030"
+ns.WhatsNewSum = "46932196"

@@ -23,6 +23,7 @@
 
 ## Good to know
 
+- English and German (Deutsch), following your game client's language.
 - StatTrim never changes Blizzard's stat list, it only moves and fades the rows. So it keeps working in combat without errors.
 
 ## Feedback and bug reports

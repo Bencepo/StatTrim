@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - German translation: on a German client the addon speaks German.
 - Role templates work on every client language; one that matches no stat is no longer applied.

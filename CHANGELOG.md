@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
+- German translation: on a German client the addon speaks German.
+- Role templates work on every client language; one that matches no stat is no longer applied.
 - One talent change reads the talents once instead of once per event (with "One profile per spec").
 - The "Remove a profile" question and the import offer for a new character show profile names without the trailing dash, like the rest of the settings.
+- Settings: the small page switch is easier to read, with larger and brighter text.
 
 ## 2.0.1
 

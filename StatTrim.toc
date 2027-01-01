@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: StatTrim
 ## Notes: Hide, merge and reorder categories and stats right inside the character window. Gear icon above the stats panel; right-click it or use the addon menu at the minimap for the list window.
+## Notes-deDE: Kategorien und Werte direkt im Charakterfenster ausblenden, zusammenfassen und sortieren. Zahnrad über der Werteanzeige; Rechtsklick darauf oder das Addon-Menü an der Minikarte öffnet das Listenfenster.
 ## Author: Bencepo
 ## Version: @project-version@
 ## X-Website: https://bencepo.github.io/stattrim/
@@ -17,6 +18,8 @@ Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
 Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 Libs\BencepoUI\BencepoUI.lua
+Locales.lua
+Locales.deDE.lua
 WhatsNew.lua
 StatTrim.lua
 ItemLevels.lua

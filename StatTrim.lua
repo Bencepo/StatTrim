@@ -7,6 +7,7 @@ local ipairs, next, type, tostring, select, unpack, pcall, wipe = ipairs, next, 
 local abs, max, min, floor = math.abs, math.max, math.min, math.floor
 local tsort, tinsert, tremove = table.sort, tinsert, tremove
 local format = string.format
+local L = ns.L
 local function Say(...) print("|cff66ccffStatTrim|r", ...) end
 local accDB, db, prof, container, opt, editBtn, LDBIcon -- prof: the active profile (hidden, order)
 local editMode = false
@@ -237,7 +238,7 @@ local tall -- forward declaration for editBtn combat guard
 
 local function ToggleEditMode()
   if not editMode and not tall and InCombatLockdown() then
-    Say("Edit mode can only be entered out of combat.")
+    Say(L["Edit mode can only be entered out of combat."])
     return false
   end
   editMode = not editMode
@@ -264,8 +265,8 @@ local function UpdateEditButton()
     editBtn:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:SetText("StatTrim")
-      GameTooltip:AddLine(editMode and "Click: finish editing" or "Click: show/hide and reorder stats", 1, 1, 1)
-      GameTooltip:AddLine("Right-click: list window, default order, report a bug", 0.7, 0.7, 0.7)
+      GameTooltip:AddLine(editMode and L["Click: finish editing"] or L["Click: show/hide and reorder stats"], 1, 1, 1)
+      GameTooltip:AddLine(L["Right-click: list window, default order, report a bug"], 0.7, 0.7, 0.7)
       GameTooltip:Show()
     end)
     editBtn:SetScript("OnLeave", GameTooltip_Hide)
@@ -426,7 +427,7 @@ local function MakeArrow(parent, up)
   b:SetFrameLevel(parent:GetFrameLevel() + 10)
   if b.SetIgnoreParentAlpha then b:SetIgnoreParentAlpha(true) end
   b:SetScript("OnClick", function(self) Move(self.kind, self.cat, self.label, up and -1 or 1) end)
-  SetTip(b, up and "Move up" or "Move down")
+  SetTip(b, up and L["Move up"] or L["Move down"])
   return b
 end
 
@@ -434,7 +435,7 @@ local function Controls(c)
   local t = c.__stCtl
   if t then return t end
   t = { cb = RowCheck(c, "LEFT", -6), name = RowCheck(c, "RIGHT", -38) }
-  SetTip(t.name, "Show category name (stats stay visible)")
+  SetTip(t.name, L["Show category name (stats stay visible)"])
   t.up = MakeArrow(c, true);  t.up:SetPoint("RIGHT", c, "RIGHT", -20, 0)
   t.down = MakeArrow(c, false); t.down:SetPoint("RIGHT", c, "RIGHT", -4, 0)
   c.__stCtl = t
@@ -671,7 +672,7 @@ local function PositionRows()
           t.name:SetChecked(not prof.hidden[t.name.key]); t.name:Show()
           t.up.kind, t.down.kind = "cat", "cat"
         end
-        SetTip(t.cb, it.stat and "Show stat" or "Show whole category")
+        SetTip(t.cb, it.stat and L["Show stat"] or L["Show whole category"])
         local mc = it.stat and (it.host or it.cat) or it.cat
         local ml = it.stat and it.okey or it.label
         t.up.cat, t.up.label, t.down.cat, t.down.label = mc, ml, mc, ml
@@ -893,7 +894,7 @@ function Apply(fromPoll)
   if not (parent and parent.GetDataProvider) then
     if not warned then
       warned = true
-      Say("Unsupported stats panel layout.")
+      Say(L["Unsupported stats panel layout."])
     end
     return
   end
@@ -998,6 +999,72 @@ local function ProfileKey()
   return spec and (charKey .. ": " .. spec) or charKey
 end
 
+-- Rows are known by their visible text only, in the client's language. A template's stats are therefore
+-- also looked up as the game's own global strings (several candidates: the first name is English).
+local STAT_GLOBALS = {
+  ["Stamina"] = { "SPELL_STAT3_NAME" },
+  ["Strength"] = { "SPELL_STAT1_NAME" },
+  ["Agility"] = { "SPELL_STAT2_NAME" },
+  ["Intellect"] = { "SPELL_STAT4_NAME" },
+  ["Spirit"] = { "SPELL_STAT5_NAME" },
+  ["Defense"] = { "DEFENSE", "STAT_DEFENSE" },
+  ["Armor"] = { "ARMOR", "STAT_ARMOR" },
+  ["Dodge"] = { "STAT_DODGE", "DODGE", "DODGE_CHANCE" },
+  ["Parry"] = { "STAT_PARRY", "PARRY", "PARRY_CHANCE" },
+  ["Hit Chance"] = { "STAT_HIT_CHANCE", "HIT_CHANCE" },
+  ["Critical Strike"] = { "STAT_CRITICAL_STRIKE", "CRIT_CHANCE", "MELEE_CRIT_CHANCE" },
+  ["Attack Power"] = { "STAT_ATTACK_POWER", "ATTACK_POWER", "MELEE_ATTACK_POWER", "ITEM_MOD_ATTACK_POWER_SHORT" },
+  ["Ranged Attack Power"] = { "STAT_RANGED_ATTACK_POWER", "RANGED_ATTACK_POWER", "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" },
+  ["Main Hand"] = { "INVTYPE_WEAPONMAINHAND", "MAINHANDSLOT" },
+  ["Off Hand"] = { "INVTYPE_WEAPONOFFHAND", "SECONDARYHANDSLOT" },
+  ["Ranged"] = { "INVTYPE_RANGED", "RANGED", "RANGEDSLOT" },
+  ["Spell Damage"] = { "STAT_SPELLDAMAGE", "STAT_SPELL_DAMAGE", "SPELL_DAMAGE", "BONUS_DAMAGE" },
+  ["Spell Healing"] = { "STAT_SPELLHEALING", "STAT_SPELL_HEALING", "SPELL_HEALING", "BONUS_HEALING" },
+}
+
+-- every name a template stat may carry, lower case -> true, and the client's first one
+local function StatNames(english)
+  local names, own = { [english:lower()] = true }, nil
+  for _, key in ipairs(STAT_GLOBALS[english] or EMPTY) do
+    local v = Clean(_G[key])
+    if v then
+      names[v:lower()] = true
+      own = own or v
+    end
+  end
+  return names, own or english
+end
+
+-- The template against the rows seen in the character window: the names to keep (lower case) and the
+-- client's names of the rows that stay; no rows matched: an empty list.
+local function ResolveTemplate(t, known)
+  local show, rows, seen = {}, {}, {}
+  for i = 3, #t do
+    local names = StatNames(t[i])
+    for name in pairs(names) do show[name] = true end
+    for _, cat in ipairs(known.cats) do
+      for _, label in ipairs(known.stats[cat] or EMPTY) do
+        if names[label:lower()] and not seen[label] then
+          seen[label] = true
+          rows[#rows + 1] = label
+        end
+      end
+    end
+  end
+  return show, rows
+end
+
+-- A template saved with English names (applied before this, also on another client language): add the
+-- client's names.
+local function LocalizeShow(show)
+  if not show then return end
+  for english in pairs(STAT_GLOBALS) do
+    if show[english:lower()] then
+      for name in pairs((StatNames(english))) do show[name] = true end
+    end
+  end
+end
+
 -- Picks the profile for this character and spec; a new spec profile starts as a copy of the
 -- character's own. True when the active profile changed.
 local function SelectProfile()
@@ -1005,6 +1072,7 @@ local function SelectProfile()
   if not profiles[key] then profiles[key] = NewProfile(profiles[charKey]) end
   if prof == profiles[key] then return false end
   prof, profKey = profiles[key], key
+  LocalizeShow(prof.show)
   return true
 end
 
@@ -1038,7 +1106,7 @@ local function DeleteProfile(key)
   if key ~= profKey and key ~= charKey then accDB.profiles[key] = nil end
 end
 
--- Role templates (Ben, #27): the only stats a role keeps, by their visible name; every other stat
+-- Role templates (Ben, #27): the only stats a role keeps; every other stat
 -- is hidden, General and Resistances included, also rows seen later (a new power bar) and rows a
 -- class lacks. A category with no stat left loses its title too (see DoRelayout). A template
 -- only hides and shows: the order stays, and a box ticked afterwards wins over it.
@@ -1046,16 +1114,19 @@ end
 -- Haste is left out on purpose (the player can tick it), MP5 has no row in Forever. Melee and
 -- Hunter keep their weapon damage rows (comment 8027836309); a row the game does not show is skipped.
 local TEMPLATES = {
-  { "TANK", "Tank", "Stamina", "Defense", "Armor", "Dodge", "Parry", "Hit Chance" },
-  { "MELEE", "Melee", "Hit Chance", "Strength", "Agility", "Critical Strike", "Attack Power", "Main Hand", "Off Hand", "Ranged" },
-  { "HUNTER", "Hunter", "Hit Chance", "Agility", "Ranged Attack Power", "Critical Strike", "Ranged" },
-  { "CASTER", "Caster", "Spell Damage", "Hit Chance", "Critical Strike", "Intellect" },
-  { "HEALER", "Healer", "Spell Healing", "Intellect", "Spirit", "Critical Strike" },
+  { "TANK", L["Tank"], "Stamina", "Defense", "Armor", "Dodge", "Parry", "Hit Chance" },
+  { "MELEE", L["Melee"], "Hit Chance", "Strength", "Agility", "Critical Strike", "Attack Power", "Main Hand", "Off Hand", "Ranged" },
+  { "HUNTER", L["Hunter"], "Hit Chance", "Agility", "Ranged Attack Power", "Critical Strike", "Ranged" },
+  { "CASTER", L["Caster"], "Spell Damage", "Hit Chance", "Critical Strike", "Intellect" },
+  { "HEALER", L["Healer"], "Spell Healing", "Intellect", "Spirit", "Critical Strike" },
 }
 
 local function ApplyTemplate(t)
-  local show = {}
-  for i = 3, #t do show[t[i]:lower()] = true end
+  local show, rows = ResolveTemplate(t, db.known)
+  if #rows == 0 then
+    Say(L["Template not applied: no stat of the character window matches it. Open the character window once, then try again."])
+    return
+  end
   wipe(prof.hidden)
   prof.show = show
   Apply()
@@ -1163,7 +1234,8 @@ function RefreshOptions()
       PlaceCheck(scb, 40, y, false)
       scb.key = Key(cat, stat)
       scb:SetChecked(not StatHidden(cat, stat))
-      scb.label:SetText(stat)
+      -- the item level row keeps its English name as the key; every other name is the game's own
+      scb.label:SetText(stat == ns.ILVL_ROW and L[ns.ILVL_ROW] or stat)
       -- a hidden category hides its stats too: their boxes are greyed out
       if catHidden then scb:Disable(); scb:SetAlpha(0.4) else scb:Enable(); scb:SetAlpha(1) end
       y = y + 21
@@ -1212,36 +1284,36 @@ local function BuildOptions()
   -- colours of the logo family with StatTrim's green; the player's style on top
   local THEME = UI:ApplyStyle({ accent = ACCENT }, accDB.style, UI:Look(accDB))
   opt = UI:CreateWindow({
-    name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = "checked = visible",
+    name = "StatTrimOptions", title = "StatTrim", addon = "StatTrim", subtitle = L["checked = visible"],
     width = OPT_W, height = OPT_H, theme = THEME, accent = ACCENT, db = accDB, posKey = "optPos", bugUrl = BUG_URL,
     tabs = true, site = "https://bencepo.github.io/stattrim/",
   })
   -- tabs instead of closed sections (menu audit, Dec 25): Stats (pages List and Profiles), Item
   -- levels, Look
-  for _, t in ipairs({ { "stats", "Stats", "list" }, { "ilvl", "Item levels", "bag" }, { "look", "Look", "palette" } }) do
+  for _, t in ipairs({ { "stats", L["Stats"], "list" }, { "ilvl", L["Item levels"], "bag" }, { "look", L["Look"], "palette" } }) do
     opt:Tab(t[1], t[2], t[3])
   end
-  local statPages = opt:Tab("stats"):SubTabs({ { "list", "List", "list" }, { "profiles", "Profiles", "layers" } })
+  local statPages = opt:Tab("stats"):SubTabs({ { "list", L["List"], "list" }, { "profiles", L["Profiles"], "layers" } })
   -- the list tools as tiles, where to reorder, and the list
   local top = statPages.list:Banner(LIST_TOP + LIST_MIN)
   opt.listBanner = top
   top:Tiles(4, 0, OPT_W - 32, 3, {
-    { "eye", "Show all", ResetHidden, "Every category and stat visible again." },
-    { "refresh", "Rescan list", function()
+    { "eye", L["Show all"], ResetHidden, L["Every category and stat visible again."] },
+    { "refresh", L["Rescan list"], function()
       db.known = { cats = {}, stats = {} }; wipe(knownSets); container = nil; discover = true; Apply(); RefreshOptions()
-    end, "Forgets the list and reads the stats panel again, e.g. after the game added a stat." },
-    { "list", "Default order", ResetOrder, "Puts categories and stats back in the game's own order. What is hidden stays hidden." },
+    end, L["Forgets the list and reads the stats panel again, e.g. after the game added a stat."] },
+    { "list", L["Default order"], ResetOrder, L["Puts categories and stats back in the game's own order. What is hidden stays hidden."] },
   }, 50)
   local sf = CreateFrame("ScrollFrame", nil, top, "UIPanelScrollFrameTemplate")
-  top:Text(4, -56, "Reorder with the gear icon in the character window.", OPT_W - 32)
+  top:Text(4, -56, L["Reorder with the gear icon in the character window."], OPT_W - 32)
   sf:SetPoint("TOPLEFT", 4, -LIST_TOP)
   sf:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -18, 0)
 
   -- Profiles: the active one, role templates, copy and remove, one per spec
   -- Labels above the controls, nothing side by side that could meet: the name of the active
   -- profile has two lines, and the profile lists (which grow to the longest name) a row each.
-  local sec = statPages.profiles:Section("profiles", "Profiles", 180, "layers")
-  sec:Text(16, -8, "Active profile")
+  local sec = statPages.profiles:Section("profiles", L["Profiles"], 180, "layers")
+  sec:Text(16, -8, L["Active profile"])
   opt.profText = sec:Text(16, -21, "", OPT_W - 32)
   opt.profText:SetWordWrap(true)
   opt.profText:SetMaxLines(2)
@@ -1265,51 +1337,56 @@ local function BuildOptions()
   local function OtherProfiles() return Profiles(false) end
   local function RemovableProfiles() return Profiles(true) end
   local function None() return nil end
-  sec:Dropdown(16, -50, "Template", 130, TemplateItems, None, function(v)
+  sec:Dropdown(16, -50, L["Template"], 130, TemplateItems, None, function(v)
     for _, t in ipairs(TEMPLATES) do
       if t[1] == v then
-        Ask("Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays.",
-          { t[2], Shown(profKey), table.concat(t, ", ", 3) }, "Apply", function() ApplyTemplate(t) end)
+        local _, rows = ResolveTemplate(t, db.known)
+        if #rows == 0 then
+          ApplyTemplate(t) -- only says why nothing happens
+        else
+          Ask(L["Apply the %s template to %s? Only %s stay visible; every other stat, General and Resistances included, is hidden. The order stays."],
+            { t[2], Shown(profKey), table.concat(rows, ", ") }, L["Apply"], function() ApplyTemplate(t) end)
+        end
       end
     end
-  end, "Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards.", "Choose a role")
-  sec:Check(176, -66, "One profile per spec", "Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile.",
+  end, L["Shows only the few stats a role needs in the active profile and hides the rest. You can tick more afterwards."], L["Choose a role"])
+  sec:Check(176, -66, L["One profile per spec"], L["Each talent tree gets its own profile, switched when your main tree changes. A new one starts as a copy of the character's profile."],
     function() return db.perSpec end, function(v) db.perSpec = v or nil; UseProfile() end)
-  sec:Dropdown(16, -92, "Copy from", 148, OtherProfiles, None, function(v)
-    Ask("Copy the hidden stats and the order of %s into %s? This replaces the setup of %s.",
-      { Shown(v), Shown(profKey), Shown(profKey) }, "Copy", function() CopyProfile(v) end)
-  end, "Replaces the active profile with a copy of another character's or spec's profile.", "Choose a profile")
-  sec:Dropdown(16, -134, "Remove a profile", 148, RemovableProfiles, None, function(v)
-    Ask("Remove the profile %s? This cannot be undone.", { Shown(v) }, "Remove", function() DeleteProfile(v) end)
-  end, "Removes another profile, for example of a deleted character. The active profile and this character's own one stay.", "Choose a profile")
+  sec:Dropdown(16, -92, L["Copy from"], 148, OtherProfiles, None, function(v)
+    Ask(L["Copy the hidden stats and the order of %s into %s? This replaces the setup of %s."],
+      { Shown(v), Shown(profKey), Shown(profKey) }, L["Copy"], function() CopyProfile(v) end)
+  end, L["Replaces the active profile with a copy of another character's or spec's profile."], L["Choose a profile"])
+  sec:Dropdown(16, -134, L["Remove a profile"], 148, RemovableProfiles, None, function(v)
+    Ask(L["Remove the profile %s? This cannot be undone."], { Shown(v) }, L["Remove"], function() DeleteProfile(v) end)
+  end, L["Removes another profile, for example of a deleted character. The active profile and this character's own one stay."], L["Choose a profile"])
 
   -- Item levels (#33): one switch per place
   opt:Tab("ilvl")
-  sec = opt:Section("itemlevels", "Item levels", 130, "bag")
+  sec = opt:Section("itemlevels", L["Item levels"], 130, "bag")
   for i, p in ipairs(ns.ILvlPlaces) do
     local key = p[1]
     sec:Check(i % 2 == 1 and 16 or 176, -8 - floor((i - 1) / 2) * 24, p[2], p[3],
       function() return ns.ILvlGet(key) end, function(v) ns.ILvlSet(key, v) end)
   end
-  sec:Dropdown(16, -84, "Position on the icon", 148, ns.ILVL_POSITIONS, ns.ILvlPos, ns.ILvlSetPos,
-    "Where the item level number sits on each item icon.")
+  sec:Dropdown(16, -84, L["Position on the icon"], 148, ns.ILVL_POSITIONS, ns.ILvlPos, ns.ILvlSetPos,
+    L["Where the item level number sits on each item icon."])
 
   -- Look: style and window look, the minimap button, the import offer (Export and Import in the footer)
   opt:Tab("look")
-  sec = opt:Section("style", "Window", 170, "palette")
+  sec = opt:Section("style", L["Window"], 170, "palette")
   local function CurrentStyle() return accDB.style or "logo" end
-  sec:Dropdown(16, -6, "Style", 130, UI:StyleChoices(), CurrentStyle, function(v)
+  sec:Dropdown(16, -6, L["Style"], 130, UI:StyleChoices(), CurrentStyle, function(v)
     if v == CurrentStyle() then return end
     accDB.style = v
     UI:AskReload()
-  end, "Colours of StatTrim's window. Applies after reloading the interface.")
+  end, L["Colours of StatTrim's window. Applies after reloading the interface."])
   sec:WindowLook(UI:Look(accDB), -58)
   -- the minimap switch sits here in every Bencepo addon (menu audit, Dec 25)
-  sec = opt:Section("general", "General", 32, "gear")
-  sec:Check(16, -8, "Minimap button", "Show the StatTrim button at the minimap.",
+  sec = opt:Section("general", L["General"], 32, "gear")
+  sec:Check(16, -8, L["Minimap button"], L["Show the StatTrim button at the minimap."],
     function() return not accDB.minimap.hide end, SetMinimapShown)
   -- the import offer on new characters (BencepoUI 33); Export and Import sit in the footer
-  sec = opt:Section("share", "Share settings", 32, "users")
+  sec = opt:Section("share", L["Share settings"], 32, "users")
   sec:OfferCheck(16, -8)
   opt:Footer()
 
@@ -1320,7 +1397,7 @@ local function BuildOptions()
 
   opt.empty = opt.content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   opt.empty:SetPoint("TOPLEFT", 4, -4); opt.empty:SetWidth(OPT_W - 70); opt.empty:SetJustifyH("LEFT")
-  opt.empty:SetText("Nothing detected yet. Open the character window with the stats view once.")
+  opt.empty:SetText(L["Nothing detected yet. Open the character window with the stats view once."])
 
 end
 
@@ -1346,7 +1423,7 @@ local function RegisterMinimap()
     end,
     OnTooltipShow = function(tt)
       tt:AddLine(ADDON)
-      tt:AddLine("|cffffffffLeft-click:|r settings", 0.8, 0.8, 0.8)
+      tt:AddLine(L["|cffffffffLeft-click:|r settings"], 0.8, 0.8, 0.8)
     end,
   })
   LDBIcon:Register(ADDON, obj, accDB.minimap)
@@ -1410,7 +1487,7 @@ function ns.Shared()
   UI:Register(ADDON, { sv = accDB, theme = function() return opt and opt.T or UI:ApplyStyle({ accent = ACCENT }, accDB.style, UI:Look(accDB)) end,
     bugUrl = BUG_URL, site = "https://bencepo.github.io/stattrim/", whatsNew = ns.WhatsNew,
     share = { version = 1, db = function() return accDB end, keys = { "style", "look" },
-      names = { { "profiles", "Profiles" } } },
+      names = { { "profiles", L["Profiles"] } } },
     offer = {
       has = function() return had end,
       sources = function()
@@ -1428,8 +1505,8 @@ function ns.Shared()
         local rows = {}
         for spec, p in pairs(data) do
           local now = accDB.profiles[spec == "" and me or (me .. ": " .. spec)]
-          rows[#rows + 1] = { label = spec == "" and "Profile" or ("Profile: " .. spec),
-            now = now and (count(now.hidden) .. " hidden") or "new", new = count(p.hidden) .. " hidden" }
+          rows[#rows + 1] = { label = spec == "" and L["Profile"] or format(L["Profile: %s"], spec),
+            now = now and format(L["%d hidden"], count(now.hidden)) or L["new"], new = format(L["%d hidden"], count(p.hidden)) }
         end
         table.sort(rows, function(a, b) return a.label < b.label end)
         return rows
@@ -1518,7 +1595,7 @@ ev:SetScript("OnEvent", function(self, event, arg)
     C_Timer.After(3, SpecCheck)
     RegisterMinimap()
     if not CharacterFrame then
-      Say("CharacterFrame not found – addon inactive.")
+      Say(L["CharacterFrame not found – addon inactive."])
       return
     end
     local driver = CreateFrame("Frame", nil, CharacterFrame)
@@ -1548,18 +1625,36 @@ end)
 SLASH_STATTRIM1 = "/stattrim"
 SLASH_STATTRIM2 = "/stt"
 SLASH_STATTRIM3 = "/st"
+-- /stt names: every known row and the game's global strings with that text (to check the templates on
+-- another client language).
+local function PrintNames()
+  for _, cat in ipairs(db.known.cats) do
+    for _, label in ipairs(db.known.stats[cat] or EMPTY) do
+      local keys = {}
+      for k, v in pairs(_G) do
+        if type(k) == "string" and type(v) == "string" and Clean(v) == label then keys[#keys + 1] = k end
+      end
+      tsort(keys)
+      Say(cat .. " / " .. label .. ": " .. (#keys > 0 and table.concat(keys, " ", 1, min(#keys, 6)) or "-"))
+    end
+  end
+end
+
+ns.Templates = { list = TEMPLATES, resolve = ResolveTemplate, localize = LocalizeShow }
+
 SlashCmdList.STATTRIM = function(msg)
   if not prof then return end
   LibStub("BencepoUI-1.0"):Trail(ADDON, "/stt " .. tostring(msg or ""))
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "dump" then Dump()
+  elseif msg == "names" then PrintNames()
   elseif msg == "reset" then ResetHidden()
   elseif msg == "list" or msg == "menu" or msg == "settings" then ToggleOptions()
   elseif msg == "order" then ResetOrder()
   else
     if not ToggleEditMode() then return end
     if not (CharacterFrame and CharacterFrame:IsVisible()) then
-      Say("Edit mode applies once the character window is open.")
+      Say(L["Edit mode applies once the character window is open."])
     end
   end
 end
